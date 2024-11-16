@@ -11,7 +11,21 @@
 
 #define BUFFER_SIZE 1024
 #define MAX_STORAGE_SERVERS 100
+#define HASH_MAP_SIZE 256
+#define LOG_FILE "naming_server.log"
 
+// Error Codes
+#define ERR_FILE_NOT_FOUND "ERR_FILE_NOT_FOUND"
+#define ERR_WRITE_FAILED "ERR_WRITE_FAILED"
+#define ERR_DELETE_FAILED "ERR_DELETE_FAILED"
+#define ERR_UNKNOWN_COMMAND "ERR_UNKNOWN_COMMAND"
+#define REGISTER_SUCCESS "REGISTER_SUCCESS"
+#define READ_SUCCESS "READ_SUCCESS"
+#define WRITE_SUCCESS "WRITE_SUCCESS"
+#define DELETE_SUCCESS "DELETE_SUCCESS"
+#define STREAM_SUCCESS "STREAM_SUCCESS"
+
+// Storage Server Information
 typedef struct {
     char ip[INET_ADDRSTRLEN];
     int nm_port;
@@ -19,28 +33,165 @@ typedef struct {
     char accessible_paths[BUFFER_SIZE];
 } StorageServerInfo;
 
+// Hash Node for Path Management
+typedef struct HashNode {
+    char *key; // file path
+    StorageServerInfo *value;
+    struct HashNode *next;
+} HashNode;
+
+// HashMap Structure
+typedef struct {
+    HashNode **buckets;
+    int num_buckets;
+    pthread_mutex_t *locks; // One mutex per bucket for thread safety
+} HashMap;
+
+// Naming Server Structure
 typedef struct {
     int sockfd;
     struct sockaddr_in server_addr;
     StorageServerInfo storage_servers[MAX_STORAGE_SERVERS];
     int storage_server_count;
-    pthread_mutex_t lock;
+    pthread_mutex_t lock; // Protects storage_servers array
+    HashMap *path_map; // Maps file paths to StorageServerInfo
 } NamingServer;
 
+// Client Handler Arguments Structure
+typedef struct {
+    NamingServer *ns;
+    int client_sockfd;
+} ClientHandlerArgs;
+
+// Function Prototypes
+void error(const char *msg);
+HashMap* create_hashmap(int num_buckets);
+unsigned int hash_function(const char *key, int num_buckets);
+void hashmap_insert(HashMap *map, const char *key, StorageServerInfo *value);
+StorageServerInfo* hashmap_search(HashMap *map, const char *key);
+void destroy_hashmap(HashMap *map);
+void log_message(const char *filename, const char *message);
+NamingServer* create_naming_server(int port);
+void destroy_naming_server(NamingServer *ns);
+void register_storage_server(NamingServer *ns, const char *ip, int nm_port, int client_port, const char *accessible_paths);
+void handle_client_request(NamingServer *ns, int client_sockfd);
+void* client_handler(void *arg);
+void start_naming_server(NamingServer *ns);
+
+// Error Handling Function
 void error(const char *msg) {
     perror(msg);
+    // Optionally log the error
     exit(1);
 }
 
+// Create a HashMap
+HashMap* create_hashmap(int num_buckets) {
+    HashMap *map = malloc(sizeof(HashMap));
+    if (map == NULL) {
+        error("Failed to allocate memory for HashMap");
+    }
+    map->num_buckets = num_buckets;
+    map->buckets = calloc(num_buckets, sizeof(HashNode *));
+    if (map->buckets == NULL) {
+        error("Failed to allocate memory for HashMap buckets");
+    }
+    map->locks = malloc(num_buckets * sizeof(pthread_mutex_t));
+    if (map->locks == NULL) {
+        error("Failed to allocate memory for HashMap locks");
+    }
+    for (int i = 0; i < num_buckets; i++) {
+        pthread_mutex_init(&map->locks[i], NULL);
+    }
+    return map;
+}
+
+// Simple Hash Function
+unsigned int hash_function(const char *key, int num_buckets) {
+    unsigned int hash = 0;
+    while (*key) {
+        hash = (hash * 31) + *key++;
+    }
+    return hash % num_buckets;
+}
+
+// Insert into HashMap
+void hashmap_insert(HashMap *map, const char *key, StorageServerInfo *value) {
+    unsigned int index = hash_function(key, map->num_buckets);
+    pthread_mutex_lock(&map->locks[index]);
+
+    HashNode *node = malloc(sizeof(HashNode));
+    if (node == NULL) {
+        perror("Failed to allocate memory for HashNode");
+        pthread_mutex_unlock(&map->locks[index]);
+        return;
+    }
+    node->key = strdup(key);
+    node->value = value;
+    node->next = map->buckets[index];
+    map->buckets[index] = node;
+
+    pthread_mutex_unlock(&map->locks[index]);
+}
+
+// Search in HashMap
+StorageServerInfo* hashmap_search(HashMap *map, const char *key) {
+    unsigned int index = hash_function(key, map->num_buckets);
+    pthread_mutex_lock(&map->locks[index]);
+
+    HashNode *node = map->buckets[index];
+    while (node) {
+        if (strcmp(node->key, key) == 0) {
+            pthread_mutex_unlock(&map->locks[index]);
+            return node->value;
+        }
+        node = node->next;
+    }
+
+    pthread_mutex_unlock(&map->locks[index]);
+    return NULL;
+}
+
+// Destroy HashMap
+void destroy_hashmap(HashMap *map) {
+    for (int i = 0; i < map->num_buckets; i++) {
+        pthread_mutex_lock(&map->locks[i]);
+        HashNode *node = map->buckets[i];
+        while (node) {
+            HashNode *temp = node;
+            node = node->next;
+            free(temp->key);
+            free(temp);
+        }
+        pthread_mutex_unlock(&map->locks[i]);
+        pthread_mutex_destroy(&map->locks[i]);
+    }
+    free(map->buckets);
+    free(map->locks);
+    free(map);
+}
+
+// Logging Function
+void log_message(const char *filename, const char *message) {
+    FILE *log_file = fopen(filename, "a");
+    if (log_file == NULL) {
+        perror("Failed to open log file");
+        return;
+    }
+    fprintf(log_file, "%s\n", message);
+    fclose(log_file);
+}
+
+// Create Naming Server
 NamingServer* create_naming_server(int port) {
     NamingServer *ns = (NamingServer *)malloc(sizeof(NamingServer));
     if (ns == NULL) {
-        error("Failed to allocate memory for naming server");
+        error("Failed to allocate memory for Naming Server");
     }
 
     ns->sockfd = socket(AF_INET, SOCK_STREAM, 0);
     if (ns->sockfd < 0) {
-        error("Failed to create socket");
+        error("Failed to create socket for Naming Server");
     }
 
     memset(&ns->server_addr, 0, sizeof(ns->server_addr));
@@ -49,30 +200,41 @@ NamingServer* create_naming_server(int port) {
     ns->server_addr.sin_addr.s_addr = INADDR_ANY;
 
     if (bind(ns->sockfd, (struct sockaddr *)&ns->server_addr, sizeof(ns->server_addr)) < 0) {
-        error("Failed to bind socket");
+        error("Failed to bind socket for Naming Server");
     }
 
     if (listen(ns->sockfd, 5) < 0) {
-        error("Failed to listen on socket");
+        error("Failed to listen on socket for Naming Server");
     }
 
     ns->storage_server_count = 0;
     pthread_mutex_init(&ns->lock, NULL);
 
+    // Initialize HashMap for path management
+    ns->path_map = create_hashmap(HASH_MAP_SIZE);
+
+    // Initialize log file
+    log_message(LOG_FILE, "Naming Server Initialized.");
+    printf("Naming Server Initialized and Listening on Port %d.\n", port);
+
     return ns;
 }
 
+// Destroy Naming Server
 void destroy_naming_server(NamingServer *ns) {
     close(ns->sockfd);
     pthread_mutex_destroy(&ns->lock);
+    destroy_hashmap(ns->path_map);
     free(ns);
 }
 
+// Register Storage Server
 void register_storage_server(NamingServer *ns, const char *ip, int nm_port, int client_port, const char *accessible_paths) {
     pthread_mutex_lock(&ns->lock);
 
     if (ns->storage_server_count >= MAX_STORAGE_SERVERS) {
         fprintf(stderr, "Maximum number of storage servers reached\n");
+        log_message(LOG_FILE, "Registration failed: Maximum storage servers reached.");
         pthread_mutex_unlock(&ns->lock);
         return;
     }
@@ -83,77 +245,193 @@ void register_storage_server(NamingServer *ns, const char *ip, int nm_port, int 
     ssi->client_port = client_port;
     strncpy(ssi->accessible_paths, accessible_paths, BUFFER_SIZE);
 
+    // Insert each accessible path into the path_map
+    char *paths_copy = strdup(accessible_paths);
+    if (paths_copy == NULL) {
+        perror("Failed to duplicate accessible_paths");
+        pthread_mutex_unlock(&ns->lock);
+        return;
+    }
+    char *token = strtok(paths_copy, ",");
+    while (token != NULL) {
+        hashmap_insert(ns->path_map, token, ssi);
+        token = strtok(NULL, ",");
+    }
+    free(paths_copy);
+
     pthread_mutex_unlock(&ns->lock);
+
+    // Log the registration
+    char log_entry[BUFFER_SIZE];
+    snprintf(log_entry, BUFFER_SIZE, "Registered SS: %s:%d, Client Port: %d, Paths: %s", ip, nm_port, client_port, accessible_paths);
+    log_message(LOG_FILE, log_entry);
+    printf("Registered Storage Server: %s:%d, Client Port: %d, Paths: %s\n", ip, nm_port, client_port, accessible_paths);
 }
 
+// Handle Client Request
 void handle_client_request(NamingServer *ns, int client_sockfd) {
     char buffer[BUFFER_SIZE];
     int bytes_received = recv(client_sockfd, buffer, BUFFER_SIZE - 1, 0);
     if (bytes_received < 0) {
-        error("Failed to receive request");
+        perror("Failed to receive request");
+        log_message(LOG_FILE, "Failed to receive request from client.");
+        close(client_sockfd);
+        return;
     }
     buffer[bytes_received] = '\0';
 
-    // Process the request (e.g., READ, WRITE, DELETE, STREAM)
-    // For simplicity, we assume the request is in the format "COMMAND path"
-    char command[BUFFER_SIZE];
-    char path[BUFFER_SIZE];
-    sscanf(buffer, "%s %s", command, path);
+    // Log the received request
+    char log_entry[BUFFER_SIZE];
+    snprintf(log_entry, BUFFER_SIZE, "Received request: %.1019s", buffer); // 1024 - 5 for "Received request: "
+    log_message(LOG_FILE, log_entry);
+    printf("Received request: %s\n", buffer);
 
-    if (strcmp(command, "READ") == 0) {
-        // Find the storage server that has the file
-        pthread_mutex_lock(&ns->lock);
-        for (int i = 0; i < ns->storage_server_count; i++) {
-            if (strstr(ns->storage_servers[i].accessible_paths, path) != NULL) {
-                snprintf(buffer, BUFFER_SIZE, "IP: %s Port: %d", ns->storage_servers[i].ip, ns->storage_servers[i].client_port);
-                send(client_sockfd, buffer, strlen(buffer), 0);
-                break;
-            }
-        }
-        pthread_mutex_unlock(&ns->lock);
-    } else if (strcmp(command, "WRITE") == 0) {
-        // Handle WRITE command
-    } else if (strcmp(command, "DELETE") == 0) {
-        // Handle DELETE command
-    } else if (strcmp(command, "STREAM") == 0) {
-        // Handle STREAM command
-    } else {
-        snprintf(buffer, BUFFER_SIZE, "Unknown command: %s", command);
+    // Parse the command
+    char command[BUFFER_SIZE];
+    sscanf(buffer, "%s", command);
+
+    if (strcmp(command, "REGISTER") == 0) {
+        char ip[INET_ADDRSTRLEN];
+        int nm_port, client_port;
+        char accessible_paths[BUFFER_SIZE];
+        sscanf(buffer, "%s %s %d %d %s", command, ip, &nm_port, &client_port, accessible_paths);
+        register_storage_server(ns, ip, nm_port, client_port, accessible_paths);
+        snprintf(buffer, BUFFER_SIZE, "%s", REGISTER_SUCCESS);
         send(client_sockfd, buffer, strlen(buffer), 0);
+        printf("Sent REGISTER_SUCCESS to Storage Server.\n");
+    }
+    else if (strcmp(command, "READ") == 0) {
+        char path[BUFFER_SIZE];
+        sscanf(buffer, "%*s %s", path); // Extract path
+        StorageServerInfo *ssi = hashmap_search(ns->path_map, path);
+        if (ssi) {
+            snprintf(buffer, BUFFER_SIZE, "IP: %s Port: %d", ssi->ip, ssi->client_port);
+            send(client_sockfd, buffer, strlen(buffer), 0);
+            snprintf(log_entry, BUFFER_SIZE, "READ request for '%s' directed to SS: %s:%d", path, ssi->ip, ssi->client_port);
+            log_message(LOG_FILE, log_entry);
+            printf("Directed READ request for '%s' to SS: %s:%d\n", path, ssi->ip, ssi->client_port);
+        } else {
+            snprintf(buffer, BUFFER_SIZE, "%s", ERR_FILE_NOT_FOUND);
+            send(client_sockfd, buffer, strlen(buffer), 0);
+            snprintf(log_entry, BUFFER_SIZE, "READ request for '%s' failed: File not found.", path);
+            log_message(LOG_FILE, log_entry);
+            printf("READ request for '%s' failed: File not found.\n", path);
+        }
+    }
+    else if (strcmp(command, "WRITE") == 0) {
+        char path[BUFFER_SIZE];
+        sscanf(buffer, "%*s %s", path); // Extract path
+        StorageServerInfo *ssi = hashmap_search(ns->path_map, path);
+        if (ssi) {
+            snprintf(buffer, BUFFER_SIZE, "IP: %s Port: %d", ssi->ip, ssi->client_port);
+            send(client_sockfd, buffer, strlen(buffer), 0);
+            snprintf(log_entry, BUFFER_SIZE, "WRITE request for '%s' directed to SS: %s:%d", path, ssi->ip, ssi->client_port);
+            log_message(LOG_FILE, log_entry);
+            printf("Directed WRITE request for '%s' to SS: %s:%d\n", path, ssi->ip, ssi->client_port);
+        } else {
+            snprintf(buffer, BUFFER_SIZE, "%s", ERR_FILE_NOT_FOUND);
+            send(client_sockfd, buffer, strlen(buffer), 0);
+            snprintf(log_entry, BUFFER_SIZE, "WRITE request for '%s' failed: File not found.", path);
+            log_message(LOG_FILE, log_entry);
+            printf("WRITE request for '%s' failed: File not found.\n", path);
+        }
+    }
+    else if (strcmp(command, "DELETE") == 0) {
+        char path[BUFFER_SIZE];
+        sscanf(buffer, "%*s %s", path); // Extract path
+        StorageServerInfo *ssi = hashmap_search(ns->path_map, path);
+        if (ssi) {
+            snprintf(buffer, BUFFER_SIZE, "IP: %s Port: %d", ssi->ip, ssi->client_port);
+            send(client_sockfd, buffer, strlen(buffer), 0);
+            snprintf(log_entry, BUFFER_SIZE, "DELETE request for '%s' directed to SS: %s:%d", path, ssi->ip, ssi->client_port);
+            log_message(LOG_FILE, log_entry);
+            printf("Directed DELETE request for '%s' to SS: %s:%d\n", path, ssi->ip, ssi->client_port);
+        } else {
+            snprintf(buffer, BUFFER_SIZE, "%s", ERR_FILE_NOT_FOUND);
+            send(client_sockfd, buffer, strlen(buffer), 0);
+            snprintf(log_entry, BUFFER_SIZE, "DELETE request for '%s' failed: File not found.", path);
+            log_message(LOG_FILE, log_entry);
+            printf("DELETE request for '%s' failed: File not found.\n", path);
+        }
+    }
+    else if (strcmp(command, "STREAM") == 0) {
+        char path[BUFFER_SIZE];
+        sscanf(buffer, "%*s %s", path); // Extract path
+        StorageServerInfo *ssi = hashmap_search(ns->path_map, path);
+        if (ssi) {
+            snprintf(buffer, BUFFER_SIZE, "IP: %s Port: %d", ssi->ip, ssi->client_port);
+            send(client_sockfd, buffer, strlen(buffer), 0);
+            snprintf(log_entry, BUFFER_SIZE, "STREAM request for '%s' directed to SS: %s:%d", path, ssi->ip, ssi->client_port);
+            log_message(LOG_FILE, log_entry);
+            printf("Directed STREAM request for '%s' to SS: %s:%d\n", path, ssi->ip, ssi->client_port);
+        } else {
+            snprintf(buffer, BUFFER_SIZE, "%s", ERR_FILE_NOT_FOUND);
+            send(client_sockfd, buffer, strlen(buffer), 0);
+            snprintf(log_entry, BUFFER_SIZE, "STREAM request for '%s' failed: File not found.", path);
+            log_message(LOG_FILE, log_entry);
+            printf("STREAM request for '%s' failed: File not found.\n", path);
+        }
+    }
+    else {
+        snprintf(buffer, BUFFER_SIZE, "%s", ERR_UNKNOWN_COMMAND);
+        send(client_sockfd, buffer, strlen(buffer), 0);
+        snprintf(log_entry, BUFFER_SIZE, "Received unknown command: %s", command);
+        log_message(LOG_FILE, log_entry);
+        printf("Received unknown command: %s\n", command);
     }
 
     close(client_sockfd);
 }
 
+// Client Handler Thread Function
 void* client_handler(void *arg) {
-    int client_sockfd = *(int *)arg;
-    free(arg);
-
-    NamingServer *ns = (NamingServer *)arg;
-    handle_client_request(ns, client_sockfd);
-
+    ClientHandlerArgs *args = (ClientHandlerArgs *)arg;
+    handle_client_request(args->ns, args->client_sockfd);
+    free(args);
     return NULL;
 }
 
+// Start Naming Server
 void start_naming_server(NamingServer *ns) {
     while (1) {
         struct sockaddr_in client_addr;
         socklen_t client_len = sizeof(client_addr);
-        int *client_sockfd = (int *)malloc(sizeof(int));
-        if (client_sockfd == NULL) {
-            error("Failed to allocate memory for client socket");
+        int client_sockfd = accept(ns->sockfd, (struct sockaddr *)&client_addr, &client_len);
+        if (client_sockfd < 0) {
+            perror("Failed to accept client connection");
+            log_message(LOG_FILE, "Failed to accept client connection.");
+            continue; // Continue accepting other connections
         }
 
-        *client_sockfd = accept(ns->sockfd, (struct sockaddr *)&client_addr, &client_len);
-        if (*client_sockfd < 0) {
-            error("Failed to accept client connection");
-        }
+        // Log the new connection
+        char client_ip[INET_ADDRSTRLEN];
+        inet_ntop(AF_INET, &client_addr.sin_addr, client_ip, INET_ADDRSTRLEN);
+        char log_entry[BUFFER_SIZE];
+        snprintf(log_entry, BUFFER_SIZE, "Accepted connection from %s:%d", client_ip, ntohs(client_addr.sin_port));
+        log_message(LOG_FILE, log_entry);
+        printf("Accepted connection from %s:%d\n", client_ip, ntohs(client_addr.sin_port));
 
+        // Create handler arguments
+        ClientHandlerArgs *args = (ClientHandlerArgs *)malloc(sizeof(ClientHandlerArgs));
+        if (args == NULL) {
+            perror("Failed to allocate memory for client handler args");
+            close(client_sockfd);
+            continue;
+        }
+        args->ns = ns;
+        args->client_sockfd = client_sockfd;
+
+        // Create a new thread to handle the client
         pthread_t thread;
-        if (pthread_create(&thread, NULL, client_handler, client_sockfd) != 0) {
-            error("Failed to create thread");
+        if (pthread_create(&thread, NULL, client_handler, args) != 0) {
+            perror("Failed to create thread for client");
+            log_message(LOG_FILE, "Failed to create thread for client.");
+            close(client_sockfd);
+            free(args);
+            continue;
         }
 
+        // Detach the thread to handle its own resources
         pthread_detach(thread);
     }
 }
@@ -166,6 +444,9 @@ int main(int argc, char *argv[]) {
 
     int port = atoi(argv[1]);
     NamingServer *ns = create_naming_server(port);
+
+    log_message(LOG_FILE, "Naming Server is now accepting connections.");
+    printf("Naming Server is now accepting connections.\n");
 
     start_naming_server(ns);
 
