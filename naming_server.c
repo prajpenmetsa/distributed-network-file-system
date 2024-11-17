@@ -1,88 +1,49 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
-#include <arpa/inet.h>
-#include <errno.h>
-#include <pthread.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <sys/types.h>
-
-#define BUFFER_SIZE 1024
-#define MAX_STORAGE_SERVERS 100
-#define HASH_MAP_SIZE 256
-#define LOG_FILE "naming_server.log"
-
-// Error Codes
-#define ERR_FILE_NOT_FOUND "ERR_FILE_NOT_FOUND"
-#define ERR_WRITE_FAILED "ERR_WRITE_FAILED"
-#define ERR_DELETE_FAILED "ERR_DELETE_FAILED"
-#define ERR_UNKNOWN_COMMAND "ERR_UNKNOWN_COMMAND"
-#define REGISTER_SUCCESS "REGISTER_SUCCESS"
-#define READ_SUCCESS "READ_SUCCESS"
-#define WRITE_SUCCESS "WRITE_SUCCESS"
-#define DELETE_SUCCESS "DELETE_SUCCESS"
-#define STREAM_SUCCESS "STREAM_SUCCESS"
-
-// Storage Server Information
-typedef struct {
-    char ip[INET_ADDRSTRLEN];
-    int nm_port;
-    int client_port;
-    char accessible_paths[BUFFER_SIZE];
-} StorageServerInfo;
-
-// Hash Node for Path Management
-typedef struct HashNode {
-    char *key; // file path
-    StorageServerInfo *value;
-    struct HashNode *next;
-} HashNode;
-
-// HashMap Structure
-typedef struct {
-    HashNode **buckets;
-    int num_buckets;
-    pthread_mutex_t *locks; // One mutex per bucket for thread safety
-} HashMap;
-
-// Naming Server Structure
-typedef struct {
-    int sockfd;
-    struct sockaddr_in server_addr;
-    StorageServerInfo storage_servers[MAX_STORAGE_SERVERS];
-    int storage_server_count;
-    pthread_mutex_t lock; // Protects storage_servers array
-    HashMap *path_map; // Maps file paths to StorageServerInfo
-} NamingServer;
-
-// Client Handler Arguments Structure
-typedef struct {
-    NamingServer *ns;
-    int client_sockfd;
-} ClientHandlerArgs;
-
-// Function Prototypes
-void error(const char *msg);
-HashMap* create_hashmap(int num_buckets);
-unsigned int hash_function(const char *key, int num_buckets);
-void hashmap_insert(HashMap *map, const char *key, StorageServerInfo *value);
-StorageServerInfo* hashmap_search(HashMap *map, const char *key);
-void destroy_hashmap(HashMap *map);
-void log_message(const char *filename, const char *message);
-NamingServer* create_naming_server(int port);
-void destroy_naming_server(NamingServer *ns);
-void register_storage_server(NamingServer *ns, const char *ip, int nm_port, int client_port, const char *accessible_paths);
-void handle_client_request(NamingServer *ns, int client_sockfd);
-void* client_handler(void *arg);
-void start_naming_server(NamingServer *ns);
+#include "naming_server.h"
 
 // Error Handling Function
 void error(const char *msg) {
     perror(msg);
     // Optionally log the error
     exit(1);
+}
+
+char* get_ip_address() {
+    struct ifaddrs *ifaddr, *ifa;
+    int family, s;
+    static char ip[NI_MAXHOST];
+
+    if (getifaddrs(&ifaddr) == -1) {
+        error("Error in getifaddrs");
+        exit(EXIT_FAILURE);
+    }
+
+    /* Walk through linked list of interfaces */
+    for (ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next) {
+        if (ifa->ifa_addr == NULL)
+            continue;
+
+        family = ifa->ifa_addr->sa_family;
+
+        /* Check for IPv4 interface, excluding loopback */
+        if (family == AF_INET && !(ifa->ifa_flags & IFF_LOOPBACK)) {
+            s = getnameinfo(ifa->ifa_addr, sizeof(struct sockaddr_in),
+                            ip, NI_MAXHOST, NULL, 0, NI_NUMERICHOST);
+            if (s != 0) {
+                fprintf(stderr, "Error in getnameinfo: %s\n", gai_strerror(s));
+                exit(EXIT_FAILURE);
+            }
+            break;  // Use the first non-loopback IPv4 address found
+        }
+    }
+
+    freeifaddrs(ifaddr);
+
+    if (*ip == '\0') {
+        fprintf(stderr, "No non-loopback interface found.\n");
+        exit(EXIT_FAILURE);
+    }
+
+    return ip;
 }
 
 // Create a HashMap
