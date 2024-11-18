@@ -1,0 +1,128 @@
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 10.2.133.50:57246
+Received request: REGISTER 10.2.135.112 8080 1 ./tmp/file1.txt ./tmp/file2.txt
+Registered SS: 10.2.135.112:8080, Client Port: 1, Paths: ./tmp/file1.txt
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 192.168.1.225:60504
+Received request: REGISTER 192.168.1.225 8080 1 ./vscode
+Registered SS: 192.168.1.225:8080, Client Port: 1, Paths: 
+Accepted connection from 192.168.1.225:60529
+Received request: REGISTER 192.168.1.225 8080 2 ./tmp
+Registration stopped: Storage Server already registered.
+Accepted connection from 192.168.1.225:60540
+Received request: REGISTER 192.168.1.225 8080 2 ./tmp
+Registration stopped: Storage Server already registered.
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 10.2.135.112:56677
+Received request: REGISTER 10.2.135.112 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+Registered SS: 10.2.135.112:8080, Client Port: 1, Paths: 
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 10.2.135.112:56892
+Received request: REGISTER 10.2.135.112 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+Registered SS: 10.2.135.112:8080, Client Port: 1, Paths: 
+Accepted connection from 10.2.135.112:56899
+Received request: GET
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 10.2.135.112:56987
+Received request: REGISTER 10.2.135.112 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+Registered SS: 10.2.135.112:8080, Client Port: 1, Paths: 
+Accepted connection from 10.2.135.112:56992
+Received request: GET
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 10.2.135.112:57050
+Received request: REGISTER 10.2.135.112 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+Registered SS: 10.2.135.112:8080, Client Port: 1, Paths: 
+Accepted connection from 10.2.135.112:57057
+Received request: GET
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 10.2.135.112:57180
+Received request: REGISTER 10.2.135.112 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+Registered SS: 10.2.135.112:8080, Client Port: 1, Paths: 
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 10.2.135.112:57240
+Received request: REGISTER 10.2.135.112 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+Registered SS: 10.2.135.112:8080, Client Port: 1, Paths: ./tmp/file1.txt,./tmp/file2.txt
+Accepted connection from 10.2.135.112:57247
+Received request: GET
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 10.2.135.112:57648
+Received request: REGISTER 10.2.135.112 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 10.2.135.112:57772
+Received request: REGISTER 10.2.135.112 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 192.168.1.118:59374
+Received request: REGISTER 192.168.1.118 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+Registered SS: 192.168.1.118:8080, Client Port: 1, Paths: ./tmp/file1.txt,./tmp/file2.txt
+Accepted connection from 192.168.1.118:59398
+Received request: GET
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 192.168.1.118:52972
+Received request: REGISTER 192.168.1.118 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+Registered SS: 192.168.1.118:8080, Client Port: 1, Paths: ./tmp/file1.txt,./tmp/file2.txt
+Accepted connection from 192.168.1.118:52983
+Received request: GET
+GET request directed to Client
+Accepted connection from 192.168.1.118:53154
+Received request: GET
+GET request directed to Client
+Accepted connection from 192.168.1.118:53166
+Received request: GET
+GET request directed to Client
+Accepted connection from 192.168.1.118:53189
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 192.168.1.118:1
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 192.168.1.118:53258
+Received request: REGISTER 192.168.1.118 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+Registered SS: 192.168.1.118:8080, Client Port: 1, Paths: ./tmp/file1.txt,./tmp/file2.txt
+Accepted connection from 192.168.1.118:53268
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 192.168.1.118:1
+Accepted connection from 192.168.1.118:53299
+Received request: DELETE ./tmp/file1.txt
+DELETE request for './tmp/file1.txt' directed to SS: 192.168.1.118:1
+Accepted connection from 192.168.1.118:53319
+Received request: WRITE ./tmp/file2.txt 5 --SYNC
+WRITE request for './tmp/file2.txt' directed to SS: 192.168.1.118:1
+Accepted connection from 192.168.1.118:53337
+Received request: REGISTER 192.168.1.118 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+Registration stopped: Storage Server already registered.
+Accepted connection from 192.168.1.118:53347
+Received request: GET
+GET request directed to Client
+Accepted connection from 192.168.1.118:53365
+Received request: REGISTER 192.168.1.118 8080 2 ./tmp/file1.txt,./tmp/file2.txt
+Registration stopped: Storage Server already registered.
+Accepted connection from 192.168.1.118:53374
+Received request: GET
+GET request directed to Client
+Accepted connection from 192.168.1.118:53431
+Received request: WRITE ./tmp/file2.txt 7
+WRITE request for './tmp/file2.txt' directed to SS: 192.168.1.118:1
+Accepted connection from 192.168.1.118:53451
+Received request: REGISTER 192.168.1.118 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+Registration stopped: Storage Server already registered.
+Accepted connection from 192.168.1.118:53466
+Received request: READ ./tmp/file2.txt
+READ request for './tmp/file2.txt' directed to SS: 192.168.1.118:1
+Accepted connection from 192.168.1.118:53489
+Received request: GET
+GET request directed to Client

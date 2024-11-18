@@ -301,6 +301,49 @@ void stream_audio(const char *nm_ip, int nm_port, const char *path) {
     destroy_client(ss_client);
 }
 
+void get_all_paths(const char *nm_ip, int nm_port){
+    Client *nm_client = create_client(nm_ip, nm_port);
+    char request[BUFFER_SIZE];
+    snprintf(request, BUFFER_SIZE, "GET");
+    send_request(nm_client, request);
+
+    // char ack_buffer[BUFFER_SIZE];
+    // int bytes_received = recv(nm_client->sockfd, ack_buffer, BUFFER_SIZE - 1, 0);
+    // if (bytes_received < 0) {
+    //     perror("Failed to receive initial ACK");
+    // } else {
+    //     ack_buffer[bytes_received] = '\0';
+    //     printf("Received initial ACK from server: %s\n", ack_buffer);
+    //     if (strcmp(ack_buffer, "ACK_CONN_ESTABLISHED") != 0) {
+    //         error("Failed to establish connection with Naming Server");
+    //     }
+    // }
+
+    char buffer[BUFFER_SIZE];
+    int bytes_received = recv(nm_client->sockfd, buffer, BUFFER_SIZE - 1, 0);
+    if (bytes_received < 0) {
+        error("Failed to receive details from Naming Server");
+    }
+    printf("PATHS:\n");
+    printf("%s", buffer);
+    printf("END\n");
+
+    // bytes_received = recv(nm_client->sockfd, ack_buffer, BUFFER_SIZE - 1, 0);
+    // if (bytes_received < 0) {
+    //     printf("wassup");
+    //     fflush(stdout);
+    //     perror("Failed to receive final ACK");
+    //     // Handle error
+    // } else {
+    //     ack_buffer[bytes_received] = '\0';
+    //     printf("Received final ACK from server: %s\n", ack_buffer);
+    //     if (strcmp(ack_buffer, "ACK_DATA_SENT") != 0) {
+    //         // Handle unexpected ACK
+    //         printf("lite");
+    //     }
+    // }
+}
+
 int main(int argc, char *argv[]) {
     if (argc != 3) {
         fprintf(stderr, "Usage: %s <NM_IP> <NM_PORT>\n", argv[0]);
@@ -318,11 +361,12 @@ int main(int argc, char *argv[]) {
     printf("2. Write File\n");
     printf("3. Delete File\n");
     printf("4. Stream Audio File\n");
-    printf("5. Exit\n");
+    printf("5. Get All Paths\n");
+    printf("6. Exit\n");
 
     int choice;
     while (1) {
-        printf("\nEnter your choice (1-5): ");
+        printf("\nEnter your choice (1-6): ");
         if (scanf("%d", &choice) != 1) {
             printf("Invalid input. Please enter a number between 1 and 5.\n");
             // Clear the input buffer
@@ -371,12 +415,15 @@ int main(int argc, char *argv[]) {
             path[strcspn(path, "\n")] = '\0'; // Remove newline
             stream_audio(nm_ip, nm_port, path);
         }
-        else if (choice == 5) {
+        else if (choice == 6) {
             printf("Exiting client.\n");
             break;
         }
+        else if (choice == 5){
+            get_all_paths(nm_ip,nm_port);
+        }
         else {
-            printf("Invalid choice. Please select between 1-5.\n");
+            printf("Invalid choice. Please select between 1-6.\n");
         }
     }
 

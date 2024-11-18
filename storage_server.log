@@ -1,0 +1,82 @@
+Connected to Naming Server at 10.2.133.50:8080
+Sent REGISTER to Naming Server: REGISTER 10.2.133.50 8080 1 ./tmp/file1.txt ./tmp/file2.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 192.168.1.225:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.225 8080 1 ./vscode
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 192.168.1.225:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.225 8080 2 ./tmp
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 2
+Connected to Naming Server at 192.168.1.225:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.225 8080 2 ./tmp
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 2
+Connected to Naming Server at 10.2.135.112:8080
+Sent REGISTER to Naming Server: REGISTER 10.2.135.112 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 10.2.135.112:8080
+Sent REGISTER to Naming Server: REGISTER 10.2.135.112 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 10.2.135.112:8080
+Sent REGISTER to Naming Server: REGISTER 10.2.135.112 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 10.2.135.112:8080
+Sent REGISTER to Naming Server: REGISTER 10.2.135.112 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 10.2.135.112:8080
+Sent REGISTER to Naming Server: REGISTER 10.2.135.112 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 10.2.135.112:8080
+Sent REGISTER to Naming Server: REGISTER 10.2.135.112 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 10.2.135.112:8080
+Sent REGISTER to Naming Server: REGISTER 10.2.135.112 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 10.2.135.112:8080
+Sent REGISTER to Naming Server: REGISTER 10.2.135.112 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 192.168.1.118:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.118 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 192.168.1.118:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.118 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 192.168.1.118:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.118 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Accepted client connection from 192.168.1.118:53269
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Accepted client connection from 192.168.1.118:53300
+Received request: DELETE ./tmp/file1.txt
+DELETE successful: ./tmp/file1.txt
+Accepted client connection from 192.168.1.118:53320
+Received request: WRITE ./tmp/file2.txt 5 --SYNChello
+WRITE successful: ./tmp/file2.txt, Data Length: 5 (Asynchronous treated as synchronous)
+Connected to Naming Server at 192.168.1.118:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.118 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 192.168.1.118:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.118 8080 2 ./tmp/file1.txt,./tmp/file2.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 2
+Accepted client connection from 192.168.1.118:53432
+Received request: WRITE ./tmp/file2.txt 7wasssup
+Connected to Naming Server at 192.168.1.118:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.118 8080 1 ./tmp/file1.txt,./tmp/file2.txt
+REGISTER_SUCCESS

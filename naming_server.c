@@ -1,12 +1,10 @@
 #include "naming_server.h"
 
-// Error Handling Function
 void error(const char *msg) {
     perror(msg);
     // Optionally log the error
     exit(1);
 }
-
 char* get_ip_address() {
     struct ifaddrs *ifaddr, *ifa;
     int family, s;
@@ -45,8 +43,23 @@ char* get_ip_address() {
 
     return ip;
 }
+void log_message(const char *filename, const char *message) {
+    FILE *log_file = fopen(filename, "a");
+    if (log_file == NULL) {
+        perror("Failed to open log file");
+        return;
+    }
+    fprintf(log_file, "%s\n", message);
+    fclose(log_file);
+}
+char* remove_spaces(char* s) {
+    int index = 0;
+    while(strcmp(&s[index]," ") == 0){
+        index++;
+    }
+    return s + index;
+}
 
-// Create a HashMap
 HashMap* create_hashmap(int num_buckets) {
     HashMap *map = malloc(sizeof(HashMap));
     if (map == NULL) {
@@ -66,8 +79,6 @@ HashMap* create_hashmap(int num_buckets) {
     }
     return map;
 }
-
-// Simple Hash Function
 unsigned int hash_function(const char *key, int num_buckets) {
     unsigned int hash = 0;
     while (*key) {
@@ -75,8 +86,6 @@ unsigned int hash_function(const char *key, int num_buckets) {
     }
     return hash % num_buckets;
 }
-
-// Insert into HashMap
 void hashmap_insert(HashMap *map, const char *key, StorageServerInfo *value) {
     unsigned int index = hash_function(key, map->num_buckets);
     pthread_mutex_lock(&map->locks[index]);
@@ -94,8 +103,6 @@ void hashmap_insert(HashMap *map, const char *key, StorageServerInfo *value) {
 
     pthread_mutex_unlock(&map->locks[index]);
 }
-
-// Search in HashMap
 StorageServerInfo* hashmap_search(HashMap *map, const char *key) {
     unsigned int index = hash_function(key, map->num_buckets);
     pthread_mutex_lock(&map->locks[index]);
@@ -112,8 +119,6 @@ StorageServerInfo* hashmap_search(HashMap *map, const char *key) {
     pthread_mutex_unlock(&map->locks[index]);
     return NULL;
 }
-
-// Destroy HashMap
 void destroy_hashmap(HashMap *map) {
     for (int i = 0; i < map->num_buckets; i++) {
         pthread_mutex_lock(&map->locks[i]);
@@ -132,18 +137,7 @@ void destroy_hashmap(HashMap *map) {
     free(map);
 }
 
-// Logging Function
-void log_message(const char *filename, const char *message) {
-    FILE *log_file = fopen(filename, "a");
-    if (log_file == NULL) {
-        perror("Failed to open log file");
-        return;
-    }
-    fprintf(log_file, "%s\n", message);
-    fclose(log_file);
-}
 
-// Create Naming Server
 NamingServer* create_naming_server(int port) {
     NamingServer *ns = (NamingServer *)malloc(sizeof(NamingServer));
     if (ns == NULL) {
@@ -154,7 +148,7 @@ NamingServer* create_naming_server(int port) {
     if (ns->sockfd < 0) {
         error("Failed to create socket for Naming Server");
     }
-
+    
     memset(&ns->server_addr, 0, sizeof(ns->server_addr));
     ns->server_addr.sin_family = AF_INET;
     ns->server_addr.sin_port = htons(port);
@@ -169,10 +163,15 @@ NamingServer* create_naming_server(int port) {
     }
 
     ns->storage_server_count = 0;
+    ns->path_map = create_hashmap(HASH_MAP_SIZE);
     pthread_mutex_init(&ns->lock, NULL);
 
-    // Initialize HashMap for path management
-    ns->path_map = create_hashmap(HASH_MAP_SIZE);
+    for(int i = 0; i < MAX_STORAGE_SERVERS; i++) {
+        ns->storage_servers[i].id = -1;
+    }
+
+    ns->accessible_paths = NULL;
+    ns->accessible_paths_count = 0;
 
     // Initialize log file
     log_message(LOG_FILE, "Naming Server Initialized.");
@@ -180,17 +179,14 @@ NamingServer* create_naming_server(int port) {
 
     return ns;
 }
-
-// Destroy Naming Server
 void destroy_naming_server(NamingServer *ns) {
     close(ns->sockfd);
     pthread_mutex_destroy(&ns->lock);
-    destroy_hashmap(ns->path_map);
     free(ns);
 }
 
-// Register Storage Server
-void register_storage_server(NamingServer *ns, const char *ip, int nm_port, int client_port, const char *accessible_paths) {
+
+void register_storage_server(NamingServer *ns, const char *ip, int nm_port, int client_port, const char *accessible_paths, int id) {
     pthread_mutex_lock(&ns->lock);
 
     if (ns->storage_server_count >= MAX_STORAGE_SERVERS) {
@@ -200,7 +196,16 @@ void register_storage_server(NamingServer *ns, const char *ip, int nm_port, int 
         return;
     }
 
-    StorageServerInfo *ssi = &ns->storage_servers[ns->storage_server_count++];
+    if(ns->storage_servers[id].id != -1){
+        fprintf(stderr, "Storage Server already registered\n");
+        log_message(LOG_FILE, "Registration stopped: Storage Server already registered.");
+        pthread_mutex_unlock(&ns->lock);
+        return;
+    }
+
+    ns->storage_server_count++;
+    StorageServerInfo *ssi = &ns->storage_servers[id];
+    ssi->id = id;
     strncpy(ssi->ip, ip, INET_ADDRSTRLEN);
     ssi->nm_port = nm_port;
     ssi->client_port = client_port;
@@ -215,6 +220,12 @@ void register_storage_server(NamingServer *ns, const char *ip, int nm_port, int 
     }
     char *token = strtok(paths_copy, ",");
     while (token != NULL) {
+        token = remove_spaces(token);
+        
+        ns->accessible_paths_count++;
+        ns->accessible_paths = realloc(ns->accessible_paths, (ns->accessible_paths_count) * sizeof(char*));
+        ns->accessible_paths[ns->accessible_paths_count - 1] = strdup(token);
+
         hashmap_insert(ns->path_map, token, ssi);
         token = strtok(NULL, ",");
     }
@@ -228,8 +239,6 @@ void register_storage_server(NamingServer *ns, const char *ip, int nm_port, int 
     log_message(LOG_FILE, log_entry);
     printf("Registered Storage Server: %s:%d, Client Port: %d, Paths: %s\n", ip, nm_port, client_port, accessible_paths);
 }
-
-// Handle Client Request
 void handle_client_request(NamingServer *ns, int client_sockfd) {
     char buffer[BUFFER_SIZE];
     int bytes_received = recv(client_sockfd, buffer, BUFFER_SIZE - 1, 0);
@@ -253,15 +262,22 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
 
     if (strcmp(command, "REGISTER") == 0) {
         char ip[INET_ADDRSTRLEN];
-        int nm_port, client_port;
+        int nm_port, client_port, id;
         char accessible_paths[BUFFER_SIZE];
-        sscanf(buffer, "%s %s %d %d %s", command, ip, &nm_port, &client_port, accessible_paths);
-        register_storage_server(ns, ip, nm_port, client_port, accessible_paths);
+        sscanf(buffer, "%s %s %d %d %s", command, ip, &nm_port, &client_port, accessible_paths); // change to add id
+        register_storage_server(ns, ip, nm_port, client_port, accessible_paths,id);
         snprintf(buffer, BUFFER_SIZE, "%s", REGISTER_SUCCESS);
         send(client_sockfd, buffer, strlen(buffer), 0);
         printf("Sent REGISTER_SUCCESS to Storage Server.\n");
     }
     else if (strcmp(command, "READ") == 0) {
+        // const char *initial_ack = "ACK_CONN_ESTABLISHED";
+        // if (send(client_sockfd, initial_ack, strlen(initial_ack), 0) < 0) {
+        //     perror("Failed to send initial ACK");
+        //     close(client_sockfd);
+        //     return;
+        // }
+        // printf("Sent initial ACK to client.\n");
         char path[BUFFER_SIZE];
         sscanf(buffer, "%*s %s", path); // Extract path
         StorageServerInfo *ssi = hashmap_search(ns->path_map, path);
@@ -280,6 +296,13 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
         }
     }
     else if (strcmp(command, "WRITE") == 0) {
+        // const char *initial_ack = "ACK_CONN_ESTABLISHED";
+        // if (send(client_sockfd, initial_ack, strlen(initial_ack), 0) < 0) {
+        //     perror("Failed to send initial ACK");
+        //     close(client_sockfd);
+        //     return;
+        // }
+        // printf("Sent initial ACK to client.\n");
         char path[BUFFER_SIZE];
         sscanf(buffer, "%*s %s", path); // Extract path
         StorageServerInfo *ssi = hashmap_search(ns->path_map, path);
@@ -298,6 +321,13 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
         }
     }
     else if (strcmp(command, "DELETE") == 0) {
+        // const char *initial_ack = "ACK_CONN_ESTABLISHED";
+        // if (send(client_sockfd, initial_ack, strlen(initial_ack), 0) < 0) {
+        //     perror("Failed to send initial ACK");
+        //     close(client_sockfd);
+        //     return;
+        // }
+        // printf("Sent initial ACK to client.\n");
         char path[BUFFER_SIZE];
         sscanf(buffer, "%*s %s", path); // Extract path
         StorageServerInfo *ssi = hashmap_search(ns->path_map, path);
@@ -316,6 +346,13 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
         }
     }
     else if (strcmp(command, "STREAM") == 0) {
+        // const char *initial_ack = "ACK_CONN_ESTABLISHED";
+        // if (send(client_sockfd, initial_ack, strlen(initial_ack), 0) < 0) {
+        //     perror("Failed to send initial ACK");
+        //     close(client_sockfd);
+        //     return;
+        // }
+        // printf("Sent initial ACK to client.\n");
         char path[BUFFER_SIZE];
         sscanf(buffer, "%*s %s", path); // Extract path
         StorageServerInfo *ssi = hashmap_search(ns->path_map, path);
@@ -333,6 +370,45 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
             printf("STREAM request for '%s' failed: File not found.\n", path);
         }
     }
+    else if (strcmp(command, "GET") == 0){
+        // const char *initial_ack = "ACK_CONN_ESTABLISHED";
+        // if (send(client_sockfd, initial_ack, strlen(initial_ack), 0) < 0) {
+        //     perror("Failed to send initial ACK");
+        //     close(client_sockfd);
+        //     return;
+        // }
+        // printf("Sent initial ACK to client.\n");
+        char paths[BUFFER_SIZE];
+        for(int i = 0; i < ns->accessible_paths_count; i++){
+            strcat(paths, ns->accessible_paths[i]);
+            strcat(paths, "\n");
+        }
+        paths[strlen(paths)-1] = '\0';
+        send(client_sockfd, paths, strlen(paths), 0);
+        snprintf(log_entry, BUFFER_SIZE, "GET request directed to Client");
+        log_message(LOG_FILE, log_entry);
+        printf("Directed GET request to Client\n");
+    }
+    else if (strcmp(command, "CREATE") == 0){
+        // const char *initial_ack = "ACK_CONN_ESTABLISHED";
+        // if (send(client_sockfd, initial_ack, strlen(initial_ack), 0) < 0) {
+        //     perror("Failed to send initial ACK");
+        //     close(client_sockfd);
+        //     return;
+        // }
+        // printf("Sent initial ACK to client.\n");
+
+    }
+    else if (strcmp(command, "COPY") == 0){
+        // const char *initial_ack = "ACK_CONN_ESTABLISHED";
+        // if (send(client_sockfd, initial_ack, strlen(initial_ack), 0) < 0) {
+        //     perror("Failed to send initial ACK");
+        //     close(client_sockfd);
+        //     return;
+        // }
+        // printf("Sent initial ACK to client.\n");
+
+    }
     else {
         snprintf(buffer, BUFFER_SIZE, "%s", ERR_UNKNOWN_COMMAND);
         send(client_sockfd, buffer, strlen(buffer), 0);
@@ -340,11 +416,18 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
         log_message(LOG_FILE, log_entry);
         printf("Received unknown command: %s\n", command);
     }
-
+    // const char *final_ack = "ACK_DATA_SENT";
+    // if (send(client_sockfd, final_ack, strlen(final_ack), 0) < 0) {
+    //     perror("Failed to send final ACK");
+    //     log_message(LOG_FILE, "Failed to send final ACK to client.");
+    //     // Handle the error if necessary
+    // } else {
+    //     printf("Sent final ACK to client.\n");
+    // }
     close(client_sockfd);
 }
 
-// Client Handler Thread Function
+
 void* client_handler(void *arg) {
     ClientHandlerArgs *args = (ClientHandlerArgs *)arg;
     handle_client_request(args->ns, args->client_sockfd);
@@ -352,7 +435,7 @@ void* client_handler(void *arg) {
     return NULL;
 }
 
-// Start Naming Server
+
 void start_naming_server(NamingServer *ns) {
     while (1) {
         struct sockaddr_in client_addr;
@@ -397,6 +480,7 @@ void start_naming_server(NamingServer *ns) {
     }
 }
 
+
 int main(int argc, char *argv[]) {
     if (argc != 2) {
         fprintf(stderr, "Usage: %s <PORT>\n", argv[0]);
@@ -408,6 +492,7 @@ int main(int argc, char *argv[]) {
 
     log_message(LOG_FILE, "Naming Server is now accepting connections.");
     printf("Naming Server is now accepting connections.\n");
+    printf("IP Address: %s Port: %d\n ", get_ip_address(),port);
 
     start_naming_server(ns);
 
