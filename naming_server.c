@@ -60,6 +60,7 @@ char* remove_spaces(char* s) {
     return s + index;
 }
 
+
 HashMap* create_hashmap(int num_buckets) {
     HashMap *map = malloc(sizeof(HashMap));
     if (map == NULL) {
@@ -103,7 +104,6 @@ void hashmap_insert(HashMap *map, const char *key, StorageServerInfo *value) {
 
     pthread_mutex_unlock(&map->locks[index]);
 }
-
 void insert_cache(NamingServer* nm, const char *key, StorageServerInfo *value) {
     LRUNode *node = malloc(sizeof(LRUNode));
     if (node == NULL) {
@@ -130,7 +130,6 @@ void insert_cache(NamingServer* nm, const char *key, StorageServerInfo *value) {
         nm->cache_size--;
     }
 }
-
 void update_cache(NamingServer* nm, LRUNode *node) {
     if (node->prev) {
         node->prev->next = node->next;
@@ -148,7 +147,6 @@ void update_cache(NamingServer* nm, LRUNode *node) {
     }
     nm->cache = node;
 }
-
 StorageServerInfo* search_cache(NamingServer* nm, const char *key) {
     LRUNode *node = nm->cache;
     while (node) {
@@ -161,8 +159,6 @@ StorageServerInfo* search_cache(NamingServer* nm, const char *key) {
     }
     return NULL;
 }
-
-
 StorageServerInfo* hashmap_search(NamingServer* nm, const char *key) {
     StorageServerInfo* cache_node = search_cache(nm,key);
     if(cache_node){
@@ -267,8 +263,10 @@ void register_storage_server(NamingServer *ns, const char *ip, int nm_port, int 
     }
 
     if(ns->storage_servers[id].id != -1){
-        fprintf(stderr, "Storage Server already registered\n");
-        log_message(LOG_FILE, "Registration stopped: Storage Server already registered.");
+        ns->storage_servers[id].last_heartbeat = time(NULL);
+        ns->storage_servers[id].is_active = 1;
+        fprintf(stderr, "Storage Server back Online\n");
+        log_message(LOG_FILE, "Registration stopped: Storage Server back online.");
         pthread_mutex_unlock(&ns->lock);
         return;
     }
@@ -279,7 +277,7 @@ void register_storage_server(NamingServer *ns, const char *ip, int nm_port, int 
     strncpy(ssi->ip, ip, INET_ADDRSTRLEN);
     ssi->nm_port = nm_port;
     ssi->client_port = client_port;
-    strncpy(ssi->accessible_paths, accessible_paths, BUFFER_SIZE);
+    ssi->accessible_paths = NULL;
 
     // Insert each accessible path into the path_map
     char *paths_copy = strdup(accessible_paths);
@@ -292,14 +290,17 @@ void register_storage_server(NamingServer *ns, const char *ip, int nm_port, int 
     while (token != NULL) {
         token = remove_spaces(token);
         
-        ns->accessible_paths_count++;
-        ns->accessible_paths = realloc(ns->accessible_paths, (ns->accessible_paths_count) * sizeof(char*));
-        ns->accessible_paths[ns->accessible_paths_count - 1] = strdup(token);
+        ssi->accessible_paths_count++;
+        ssi->accessible_paths = realloc(ssi->accessible_paths, (ssi->accessible_paths_count) * sizeof(char*));
+        ssi->accessible_paths[ssi->accessible_paths_count - 1] = strdup(token);
 
         hashmap_insert(ns->path_map, token, ssi);
         token = strtok(NULL, ",");
     }
     free(paths_copy);
+
+    ssi->is_active = 1;
+    ssi->last_heartbeat = time(NULL);
 
     pthread_mutex_unlock(&ns->lock);
 
@@ -309,6 +310,37 @@ void register_storage_server(NamingServer *ns, const char *ip, int nm_port, int 
     log_message(LOG_FILE, log_entry);
     printf("Registered Storage Server: %s:%d, Client Port: %d, Paths: %s\n", ip, nm_port, client_port, accessible_paths);
 }
+void update_heartbeat(NamingServer *ns, int ss_id) {
+    pthread_mutex_lock(&ns->lock);
+    ns->storage_servers[ss_id].last_heartbeat = time(NULL);
+    pthread_mutex_unlock(&ns->lock);
+}
+void* failure_detector(void* arg) {
+    NamingServer* ns = (NamingServer*)arg;
+    while (1) {
+        sleep(CHECK_INTERVAL); // Wait for the check interval
+        pthread_mutex_lock(&ns->lock);
+
+        time_t current_time = time(NULL);
+
+        for(int i = 0; i<MAX_STORAGE_SERVERS; i++){
+            if(ns->storage_servers[i].id == -1){
+                continue;
+            }
+            if (ns->storage_servers[i].is_active && (current_time - ns->storage_servers[i].last_heartbeat) > HEARTBEAT_TIMEOUT) {
+                ns->storage_servers[i].is_active = 0;
+                printf("Storage Server %d failed\n", ns->storage_servers[i].id);
+                char log_entry[BUFFER_SIZE];
+                snprintf(log_entry, BUFFER_SIZE, "Storage Server %d failed", ns->storage_servers[i].id);
+                log_message(LOG_FILE, log_entry);
+            }
+        }
+
+        pthread_mutex_unlock(&ns->lock);
+    }
+    return NULL;
+}
+
 void handle_client_request(NamingServer *ns, int client_sockfd) {
     char buffer[BUFFER_SIZE];
     int bytes_received = recv(client_sockfd, buffer, BUFFER_SIZE - 1, 0);
@@ -319,6 +351,16 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
         return;
     }
     buffer[bytes_received] = '\0';
+    char command[BUFFER_SIZE];
+    sscanf(buffer, "%s", command);
+
+    if(strcmp(command, "HEARTBEAT") == 0){
+        int id;
+        sscanf(buffer, "%*s %d", &id);
+        update_heartbeat(ns,id);
+        close(client_sockfd);
+        return;
+    }
 
     // Log the received request
     char log_entry[BUFFER_SIZE];
@@ -327,8 +369,7 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
     printf("Received request: %s\n", buffer);
 
     // Parse the command
-    char command[BUFFER_SIZE];
-    sscanf(buffer, "%s", command);
+    
 
     if (strcmp(command, "REGISTER") == 0) {
         char ip[INET_ADDRSTRLEN];
@@ -421,13 +462,18 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
         char path[BUFFER_SIZE];
         sscanf(buffer, "%*s %s", path); // Extract path
         char paths[BUFFER_SIZE];
-        for(int i = 0; i < ns->accessible_paths_count; i++){
-            if(strcmp(path,"NONE") != 0 && strncmp(ns->accessible_paths[i],path,strlen(path)) != 0){
-                printf("Path: %s\n", ns->accessible_paths[i]);
+        for(int i = 0; i < MAX_STORAGE_SERVERS; i++){
+            if(ns->storage_servers[i].id == -1 || !ns->storage_servers[i].is_active){
                 continue;
             }
-            strcat(paths, ns->accessible_paths[i]);
-            strcat(paths, "\n");
+            for(int j = 0; j < ns->storage_servers[i].accessible_paths_count; j++){
+                if(strcmp(path,"NONE") != 0 && strncmp(ns->storage_servers[i].accessible_paths[j],path,strlen(path)) != 0){
+                    continue;
+                }
+                strcat(paths, ns->storage_servers[i].accessible_paths[j]);
+                strcat(paths, "\n");
+                }
+            
         }
         strcat(paths, "Done\n");
         paths[strlen(paths)-1] = '\0';
@@ -480,7 +526,7 @@ void start_naming_server(NamingServer *ns) {
         char log_entry[BUFFER_SIZE];
         snprintf(log_entry, BUFFER_SIZE, "Accepted connection from %s:%d", client_ip, ntohs(client_addr.sin_port));
         log_message(LOG_FILE, log_entry);
-        printf("Accepted connection from %s:%d\n", client_ip, ntohs(client_addr.sin_port));
+        // printf("Accepted connection from %s:%d\n", client_ip, ntohs(client_addr.sin_port));
 
         // Create handler arguments
         ClientHandlerArgs *args = (ClientHandlerArgs *)malloc(sizeof(ClientHandlerArgs));
@@ -520,7 +566,15 @@ int main(int argc, char *argv[]) {
     log_message(LOG_FILE, "Naming Server is now accepting connections.");
     printf("Naming Server is now accepting connections.\n");
     printf("IP Address: %s Port: %d\n ", get_ip_address(),port);
-
+    
+    pthread_t failure_detector_thread;
+    if (pthread_create(&failure_detector_thread, NULL, failure_detector, (void*)ns) != 0) {
+        perror("Failed to create failure detector thread");
+        log_message(LOG_FILE, "Failed to create failure detector thread.");
+        return 1;
+    }
+    pthread_detach(failure_detector_thread);
+    
     start_naming_server(ns);
 
     destroy_naming_server(ns);

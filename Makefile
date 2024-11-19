@@ -13,4 +13,4 @@ storage_server: storage_server.c
 	$(CC) $(CFLAGS) -o storage_server storage_server.c
 
 clean:
-	rm -f client naming_server storage_server
+	rm -f client naming_server storage_server ns ss storage_server.log naming_server.log

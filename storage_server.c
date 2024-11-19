@@ -1,109 +1,54 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
-#include <arpa/inet.h>
-#include <errno.h>
-#include <pthread.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <sys/types.h>
-#include <ifaddrs.h>
-#include <netdb.h>
-#include <net/if.h>
-#include <sys/ioctl.h>
-#include <fcntl.h>
-#include <ctype.h>
-
-#define BUFFER_SIZE 1024
-#define LOG_FILE "storage_server.log"
-
-// Error Codes
-#define ERR_FILE_NOT_FOUND "ERR_FILE_NOT_FOUND"
-#define ERR_WRITE_FAILED "ERR_WRITE_FAILED"
-#define ERR_DELETE_FAILED "ERR_DELETE_FAILED"
-#define ERR_UNKNOWN_COMMAND "ERR_UNKNOWN_COMMAND"
-#define ERR_MEMORY_ALLOCATION "ERR_MEMORY_ALLOCATION"
-#define WRITE_SUCCESS "WRITE_SUCCESS"
-#define DELETE_SUCCESS "DELETE_SUCCESS"
-#define READ_SUCCESS "READ_SUCCESS"
-#define STREAM_SUCCESS "STREAM_SUCCESS"
-#define WRITE_PENDING "WRITE_PENDING"
-#define ACK_WRITE_REQUEST_RECEIVED "ACK_WRITE_REQUEST_RECEIVED"
-
-// Storage Server Structure
-typedef struct {
-    int sockfd;
-    struct sockaddr_in server_addr;
-    char accessible_paths[BUFFER_SIZE];
-} StorageServer;
-
-// Client Handler Arguments Structure
-typedef struct {
-    StorageServer *ss;
-    int client_sockfd;
-} ClientHandlerArgs;
-
-// AsyncWriteArgs Structure (Global Definition)
-typedef struct {
-    char *path;
-    char *data;
-    int data_length;
-} AsyncWriteArgs;
+#include "storage_server.h"
 
 // Mutex for File Operations
 pthread_mutex_t file_mutex = PTHREAD_MUTEX_INITIALIZER;
 
-// Function Prototypes
-void error(const char *msg);
-void log_message(const char *filename, const char *message);
-StorageServer* create_storage_server(const char *ip, int nm_port, int client_port, const char *accessible_paths);
-void destroy_storage_server(StorageServer *ss);
-void register_with_naming_server(StorageServer *ss, const char *ip, int nm_port, int client_port);
-void handle_client_request(StorageServer *ss, int client_sockfd);
-void* client_handler(void *arg);
-void start_storage_server(StorageServer *ss, int client_port);
-void* asynchronous_write_handler(void *arg);
-
 // Error Handling Function
-void error(const char *msg) {
+void error(const char *msg)
+{
     perror(msg);
     // Optionally log the error
     exit(1);
 }
 
-char* get_ip_address() {
+char *get_ip_address()
+{
     struct ifaddrs *ifaddr, *ifa;
     int family, s;
     static char ip[NI_MAXHOST];
 
-    if (getifaddrs(&ifaddr) == -1) {
+    if (getifaddrs(&ifaddr) == -1)
+    {
         error("Error in getifaddrs");
         exit(EXIT_FAILURE);
     }
 
     /* Walk through linked list of interfaces */
-    for (ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next) {
+    for (ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next)
+    {
         if (ifa->ifa_addr == NULL)
             continue;
 
         family = ifa->ifa_addr->sa_family;
 
         /* Check for IPv4 interface, excluding loopback */
-        if (family == AF_INET && !(ifa->ifa_flags & IFF_LOOPBACK)) {
+        if (family == AF_INET && !(ifa->ifa_flags & IFF_LOOPBACK))
+        {
             s = getnameinfo(ifa->ifa_addr, sizeof(struct sockaddr_in),
                             ip, NI_MAXHOST, NULL, 0, NI_NUMERICHOST);
-            if (s != 0) {
+            if (s != 0)
+            {
                 fprintf(stderr, "Error in getnameinfo: %s\n", gai_strerror(s));
                 exit(EXIT_FAILURE);
             }
-            break;  // Use the first non-loopback IPv4 address found
+            break; // Use the first non-loopback IPv4 address found
         }
     }
 
     freeifaddrs(ifaddr);
 
-    if (*ip == '\0') {
+    if (*ip == '\0')
+    {
         fprintf(stderr, "No non-loopback interface found.\n");
         exit(EXIT_FAILURE);
     }
@@ -112,9 +57,11 @@ char* get_ip_address() {
 }
 
 // Logging Function
-void log_message(const char *filename, const char *message) {
+void log_message(const char *filename, const char *message)
+{
     FILE *log_file = fopen(filename, "a");
-    if (log_file == NULL) {
+    if (log_file == NULL)
+    {
         perror("Failed to open log file");
         return;
     }
@@ -123,14 +70,17 @@ void log_message(const char *filename, const char *message) {
 }
 
 // Create Storage Server and Connect to Naming Server
-StorageServer* create_storage_server(const char *ip, int nm_port, int client_port, const char *accessible_paths) {
+StorageServer *create_storage_server(const char *ip, int nm_port, int client_port, const char *accessible_paths)
+{
     StorageServer *ss = (StorageServer *)malloc(sizeof(StorageServer));
-    if (ss == NULL) {
+    if (ss == NULL)
+    {
         error("Failed to allocate memory for Storage Server");
     }
 
     ss->sockfd = socket(AF_INET, SOCK_STREAM, 0);
-    if (ss->sockfd < 0) {
+    if (ss->sockfd < 0)
+    {
         error("Failed to create socket for Storage Server");
     }
 
@@ -138,11 +88,13 @@ StorageServer* create_storage_server(const char *ip, int nm_port, int client_por
     ss->server_addr.sin_family = AF_INET;
     ss->server_addr.sin_port = htons(nm_port);
 
-    if (inet_pton(AF_INET, ip, &ss->server_addr.sin_addr) <= 0) {
+    if (inet_pton(AF_INET, ip, &ss->server_addr.sin_addr) <= 0)
+    {
         error("Invalid IP address for Naming Server");
     }
 
-    if (connect(ss->sockfd, (struct sockaddr *)&ss->server_addr, sizeof(ss->server_addr)) < 0) {
+    if (connect(ss->sockfd, (struct sockaddr *)&ss->server_addr, sizeof(ss->server_addr)) < 0)
+    {
         error("Failed to connect to Naming Server");
     }
 
@@ -159,16 +111,19 @@ StorageServer* create_storage_server(const char *ip, int nm_port, int client_por
 }
 
 // Destroy Storage Server
-void destroy_storage_server(StorageServer *ss) {
+void destroy_storage_server(StorageServer *ss)
+{
     close(ss->sockfd);
     free(ss);
 }
 
 // Register with Naming Server
-void register_with_naming_server(StorageServer *ss, const char *ip, int nm_port, int client_port) {
+void register_with_naming_server(StorageServer *ss, const char *ip, int nm_port, int client_port)
+{
     char buffer[BUFFER_SIZE];
     snprintf(buffer, BUFFER_SIZE, "REGISTER %s %d %d %s", ip, nm_port, client_port, ss->accessible_paths);
-    if (send(ss->sockfd, buffer, strlen(buffer), 0) < 0) {
+    if (send(ss->sockfd, buffer, strlen(buffer), 0) < 0)
+    {
         error("Failed to send registration details to Naming Server");
     }
 
@@ -180,7 +135,8 @@ void register_with_naming_server(StorageServer *ss, const char *ip, int nm_port,
 
     // Receive acknowledgment
     int bytes_received = recv(ss->sockfd, buffer, BUFFER_SIZE - 1, 0);
-    if (bytes_received < 0) {
+    if (bytes_received < 0)
+    {
         error("Failed to receive acknowledgment from Naming Server");
     }
     buffer[bytes_received] = '\0';
@@ -189,10 +145,12 @@ void register_with_naming_server(StorageServer *ss, const char *ip, int nm_port,
 }
 
 // Handle Client Request
-void handle_client_request(StorageServer *ss, int client_sockfd) {
+void handle_client_request(StorageServer *ss, int client_sockfd)
+{
     char buffer[BUFFER_SIZE];
     int bytes_received = recv(client_sockfd, buffer, BUFFER_SIZE - 1, 0);
-    if (bytes_received < 0) {
+    if (bytes_received < 0)
+    {
         perror("Failed to receive request from client");
         log_message(LOG_FILE, "Failed to receive request from client.");
         close(client_sockfd);
@@ -212,20 +170,25 @@ void handle_client_request(StorageServer *ss, int client_sockfd) {
 
     pthread_mutex_lock(&file_mutex);
 
-    if (strcmp(command, "READ") == 0) {
+    if (strcmp(command, "READ") == 0)
+    {
         char path[BUFFER_SIZE];
         sscanf(buffer, "%*s %s", path); // Extract path
 
         FILE *file = fopen(path, "r");
-        if (file == NULL) {
+        if (file == NULL)
+        {
             snprintf(buffer, BUFFER_SIZE, "%s", ERR_FILE_NOT_FOUND);
             send(client_sockfd, buffer, strlen(buffer), 0);
             snprintf(log_entry, BUFFER_SIZE, "READ failed: File not found - %s", path);
             log_message(LOG_FILE, log_entry);
             printf("READ failed: File not found - %s\n", path);
-        } else {
+        }
+        else
+        {
             // Send file contents
-            while (fgets(buffer, BUFFER_SIZE, file) != NULL) {
+            while (fgets(buffer, BUFFER_SIZE, file) != NULL)
+            {
                 send(client_sockfd, buffer, strlen(buffer), 0);
             }
             fclose(file);
@@ -236,7 +199,8 @@ void handle_client_request(StorageServer *ss, int client_sockfd) {
             printf("READ successful: %s\n", path);
         }
     }
-    else if (strcmp(command, "WRITE") == 0) {
+    else if (strcmp(command, "WRITE") == 0)
+    {
         // Extract path, data_length, and sync flag
         char path[BUFFER_SIZE];
         char data_length_str[BUFFER_SIZE];
@@ -251,33 +215,42 @@ void handle_client_request(StorageServer *ss, int client_sockfd) {
 
         // Receive data separately
         char *data = malloc(data_length + 1);
-        if (data == NULL) {
+        if (data == NULL)
+        {
             snprintf(buffer, BUFFER_SIZE, "%s", ERR_MEMORY_ALLOCATION);
             send(client_sockfd, buffer, strlen(buffer), 0);
             snprintf(log_entry, BUFFER_SIZE, "WRITE failed: Memory allocation error.");
             log_message(LOG_FILE, log_entry);
             printf("WRITE failed: Memory allocation error.\n");
-        } else {
+        }
+        else
+        {
             int total_received = 0;
-            while (total_received < data_length) {
+            while (total_received < data_length)
+            {
                 int bytes = recv(client_sockfd, data + total_received, data_length - total_received, 0);
-                if (bytes <= 0) {
+                if (bytes <= 0)
+                {
                     break;
                 }
                 total_received += bytes;
             }
             data[data_length] = '\0'; // Null-terminate if necessary
 
-            if (is_sync) {
+            if (is_sync)
+            {
                 // Synchronous write
                 FILE *file = fopen(path, "w");
-                if (file == NULL) {
+                if (file == NULL)
+                {
                     snprintf(buffer, BUFFER_SIZE, "%s", ERR_WRITE_FAILED);
                     send(client_sockfd, buffer, strlen(buffer), 0);
                     snprintf(log_entry, BUFFER_SIZE, "WRITE failed: Unable to open file - %.1019s", path);
                     log_message(LOG_FILE, log_entry);
                     printf("WRITE failed: Unable to open file - %s\n", path);
-                } else {
+                }
+                else
+                {
                     fwrite(data, 1, data_length, file);
                     fclose(file);
                     snprintf(buffer, BUFFER_SIZE, "WRITE_SUCCESS");
@@ -287,7 +260,9 @@ void handle_client_request(StorageServer *ss, int client_sockfd) {
                     printf("WRITE successful: %s, Data Length: %d\n", path, data_length);
                 }
                 free(data);
-            } else {
+            }
+            else
+            {
                 // Asynchronous write
                 // Send immediate acknowledgment
                 snprintf(buffer, BUFFER_SIZE, "WRITE_PENDING");
@@ -298,7 +273,8 @@ void handle_client_request(StorageServer *ss, int client_sockfd) {
 
                 // Create a background thread to write data
                 AsyncWriteArgs *args = malloc(sizeof(AsyncWriteArgs));
-                if (args == NULL) {
+                if (args == NULL)
+                {
                     perror("Failed to allocate memory for AsyncWriteArgs");
                     snprintf(buffer, BUFFER_SIZE, "ERR_MEMORY_ALLOCATION");
                     send(client_sockfd, buffer, strlen(buffer), 0);
@@ -306,13 +282,16 @@ void handle_client_request(StorageServer *ss, int client_sockfd) {
                     log_message(LOG_FILE, log_entry);
                     printf("Asynchronous WRITE failed: Memory allocation error.\n");
                     free(data);
-                } else {
+                }
+                else
+                {
                     args->path = strdup(path);
                     args->data = data; // Do not free data here
                     args->data_length = data_length;
 
                     pthread_t write_thread;
-                    if (pthread_create(&write_thread, NULL, asynchronous_write_handler, args) != 0) {
+                    if (pthread_create(&write_thread, NULL, asynchronous_write_handler, args) != 0)
+                    {
                         perror("Failed to create asynchronous write thread");
                         log_message(LOG_FILE, "Failed to create asynchronous write thread.");
                         snprintf(buffer, BUFFER_SIZE, "ERR_WRITE_FAILED");
@@ -321,24 +300,30 @@ void handle_client_request(StorageServer *ss, int client_sockfd) {
                         free(args->path);
                         free(args->data);
                         free(args);
-                    } else {
+                    }
+                    else
+                    {
                         pthread_detach(write_thread);
                     }
                 }
             }
         }
     }
-    else if (strcmp(command, "DELETE") == 0) {
+    else if (strcmp(command, "DELETE") == 0)
+    {
         char path[BUFFER_SIZE];
         sscanf(buffer, "%*s %s", path); // Extract path
 
-        if (remove(path) == 0) {
+        if (remove(path) == 0)
+        {
             snprintf(buffer, BUFFER_SIZE, "%s", DELETE_SUCCESS);
             send(client_sockfd, buffer, strlen(buffer), 0);
             snprintf(log_entry, BUFFER_SIZE, "DELETE successful: %s", path);
             log_message(LOG_FILE, log_entry);
             printf("DELETE successful: %s\n", path);
-        } else {
+        }
+        else
+        {
             snprintf(buffer, BUFFER_SIZE, "%s", ERR_DELETE_FAILED);
             send(client_sockfd, buffer, strlen(buffer), 0);
             snprintf(log_entry, BUFFER_SIZE, "DELETE failed: Unable to delete - %s", path);
@@ -346,24 +331,31 @@ void handle_client_request(StorageServer *ss, int client_sockfd) {
             printf("DELETE failed: Unable to delete - %s\n", path);
         }
     }
-    else if (strcmp(command, "STREAM") == 0) {
+    else if (strcmp(command, "STREAM") == 0)
+    {
         char path[BUFFER_SIZE];
         sscanf(buffer, "%*s %s", path); // Extract path
 
         FILE *file = fopen(path, "rb");
-        if (file == NULL) {
+        if (file == NULL)
+        {
             snprintf(buffer, BUFFER_SIZE, "%s", ERR_FILE_NOT_FOUND);
             send(client_sockfd, buffer, strlen(buffer), 0);
             snprintf(log_entry, BUFFER_SIZE, "STREAM failed: File not found - %s", path);
             log_message(LOG_FILE, log_entry);
             printf("STREAM failed: File not found - %s\n", path);
-        } else {
-            while (1) {
+        }
+        else
+        {
+            while (1)
+            {
                 int bytes_read = fread(buffer, 1, BUFFER_SIZE, file);
-                if (bytes_read > 0) {
+                if (bytes_read > 0)
+                {
                     send(client_sockfd, buffer, bytes_read, 0);
                 }
-                if (bytes_read < BUFFER_SIZE) {
+                if (bytes_read < BUFFER_SIZE)
+                {
                     break;
                 }
             }
@@ -375,15 +367,18 @@ void handle_client_request(StorageServer *ss, int client_sockfd) {
             printf("STREAM successful: %s\n", path);
         }
     }
-    else if (strcmp(command, "GET") == 0){
-    // Replace commas with newlines in accessible_paths
+    else if (strcmp(command, "GET") == 0)
+    {
+        // Replace commas with newlines in accessible_paths
         char paths[BUFFER_SIZE] = "";
         strncpy(paths, ss->accessible_paths, BUFFER_SIZE - 1);
         paths[BUFFER_SIZE - 1] = '\0'; // Ensure null-termination
 
         // Replace commas with newlines
-        for(int i = 0; i < strlen(paths); i++) {
-            if(paths[i] == ',') {
+        for (int i = 0; i < strlen(paths); i++)
+        {
+            if (paths[i] == ',')
+            {
                 paths[i] = '\n';
             }
         }
@@ -394,7 +389,8 @@ void handle_client_request(StorageServer *ss, int client_sockfd) {
         log_message(LOG_FILE, log_entry);
         printf("Directed GET request to Client\n");
     }
-    else {
+    else
+    {
         snprintf(buffer, BUFFER_SIZE, "%s", ERR_UNKNOWN_COMMAND);
         send(client_sockfd, buffer, strlen(buffer), 0);
         snprintf(log_entry, BUFFER_SIZE, "Received unknown command: %s", command);
@@ -407,7 +403,8 @@ void handle_client_request(StorageServer *ss, int client_sockfd) {
 }
 
 // Asynchronous write handler function
-void* asynchronous_write_handler(void *arg) {
+void *asynchronous_write_handler(void *arg)
+{
     AsyncWriteArgs *args = (AsyncWriteArgs *)arg;
 
     // Simulate delay for asynchronous processing
@@ -416,13 +413,16 @@ void* asynchronous_write_handler(void *arg) {
     pthread_mutex_lock(&file_mutex);
 
     FILE *file = fopen(args->path, "a");
-    if (file == NULL) {
+    if (file == NULL)
+    {
         // Log error
         char log_entry[BUFFER_SIZE];
         snprintf(log_entry, BUFFER_SIZE, "Asynchronous WRITE failed: Unable to open file - %.1019s", args->path);
         log_message(LOG_FILE, log_entry);
         printf("Asynchronous WRITE failed: Unable to open file - %s\n", args->path);
-    } else {
+    }
+    else
+    {
         fwrite(args->data, 1, args->data_length, file);
         fclose(file);
         // Log success
@@ -443,7 +443,8 @@ void* asynchronous_write_handler(void *arg) {
 }
 
 // Client Handler Thread Function
-void* client_handler(void *arg) {
+void *client_handler(void *arg)
+{
     ClientHandlerArgs *args = (ClientHandlerArgs *)arg;
     handle_client_request(args->ss, args->client_sockfd);
     free(args);
@@ -451,13 +452,15 @@ void* client_handler(void *arg) {
 }
 
 // Start Storage Server to Listen for Clients
-void start_storage_server(StorageServer *ss, int client_port) {
+void start_storage_server(StorageServer *ss, int client_port)
+{
     int client_sockfd;
     struct sockaddr_in client_addr;
     socklen_t client_len = sizeof(client_addr);
 
     int server_sockfd = socket(AF_INET, SOCK_STREAM, 0);
-    if (server_sockfd < 0) {
+    if (server_sockfd < 0)
+    {
         error("Failed to create client listening socket");
     }
 
@@ -467,11 +470,13 @@ void start_storage_server(StorageServer *ss, int client_port) {
     server_addr.sin_port = htons(client_port);
     server_addr.sin_addr.s_addr = INADDR_ANY;
 
-    if (bind(server_sockfd, (struct sockaddr *)&server_addr, sizeof(server_addr)) < 0) {
+    if (bind(server_sockfd, (struct sockaddr *)&server_addr, sizeof(server_addr)) < 0)
+    {
         error("Failed to bind client listening socket");
     }
 
-    if (listen(server_sockfd, 5) < 0) {
+    if (listen(server_sockfd, 5) < 0)
+    {
         error("Failed to listen on client socket");
     }
 
@@ -481,9 +486,11 @@ void start_storage_server(StorageServer *ss, int client_port) {
     log_message(LOG_FILE, log_entry);
     printf("Storage Server is listening for clients on port %d\n", client_port);
 
-    while (1) {
+    while (1)
+    {
         client_sockfd = accept(server_sockfd, (struct sockaddr *)&client_addr, &client_len);
-        if (client_sockfd < 0) {
+        if (client_sockfd < 0)
+        {
             perror("Failed to accept client connection");
             log_message(LOG_FILE, "Failed to accept client connection.");
             continue; // Continue accepting other connections
@@ -498,7 +505,8 @@ void start_storage_server(StorageServer *ss, int client_port) {
 
         // Create handler arguments
         ClientHandlerArgs *args = (ClientHandlerArgs *)malloc(sizeof(ClientHandlerArgs));
-        if (args == NULL) {
+        if (args == NULL)
+        {
             perror("Failed to allocate memory for client handler args");
             close(client_sockfd);
             continue;
@@ -508,7 +516,8 @@ void start_storage_server(StorageServer *ss, int client_port) {
 
         // Create a new thread to handle the client
         pthread_t thread;
-        if (pthread_create(&thread, NULL, client_handler, args) != 0) {
+        if (pthread_create(&thread, NULL, client_handler, args) != 0)
+        {
             perror("Failed to create thread for client");
             log_message(LOG_FILE, "Failed to create thread for client.");
             close(client_sockfd);
@@ -523,13 +532,69 @@ void start_storage_server(StorageServer *ss, int client_port) {
     close(server_sockfd);
 }
 
-int main(int argc, char *argv[]) {
-    if (argc != 5) {
+void send_heartbeat_to_naming_server(char *ip, int nm_port, int id)
+{
+
+    int sockfd;
+    struct sockaddr_in server_addr;
+
+    // Create socket
+    sockfd = socket(AF_INET, SOCK_STREAM, 0);
+    if (sockfd < 0)
+    {
+        perror("Failed to create socket for heartbeat");
+        return;
+    }
+
+    // Set up server address
+    memset(&server_addr, 0, sizeof(server_addr));
+    server_addr.sin_family = AF_INET;
+    server_addr.sin_port = htons(nm_port);
+    inet_pton(AF_INET, ip, &server_addr.sin_addr);
+
+    // Connect to naming server
+    if (connect(sockfd, (struct sockaddr *)&server_addr, sizeof(server_addr)) < 0)
+    {
+        perror("Failed to connect to Naming Server for heartbeat");
+        close(sockfd);
+        return;
+    }
+
+    // Send heartbeat message
+    char heartbeat_msg[BUFFER_SIZE];
+    snprintf(heartbeat_msg, BUFFER_SIZE, "HEARTBEAT %d", id);
+    if (send(sockfd, heartbeat_msg, strlen(heartbeat_msg), 0) < 0)
+    {
+        perror("Failed to send heartbeat");
+    }
+
+    close(sockfd);
+}
+
+void *heartbeat_sender(void *arg)
+{   
+    char** args = (char**)arg;
+    char *ip = args[0];
+    int nm_port = atoi(args[1]);
+    int id = atoi(args[2]);
+
+    while (1)
+    {
+        sleep(HEARTBEAT_INTERVAL); // Wait for the specified interval
+        send_heartbeat_to_naming_server(ip, nm_port, id);
+    }
+    return NULL;
+}
+
+int main(int argc, char *argv[])
+{
+    if (argc != 5)
+    {
         fprintf(stderr, "Usage: %s <NM_IP> <NM_PORT> <CLIENT_PORT> <ACCESSIBLE_PATHS>\n", argv[0]);
         exit(1);
     }
 
-    const char *ip = argv[1];
+    char *ip = argv[1];
     int nm_port = atoi(argv[2]);
     int client_port = atoi(argv[3]);
     const char *accessible_paths = argv[4];
@@ -537,6 +602,18 @@ int main(int argc, char *argv[]) {
     StorageServer *ss = create_storage_server(ip, nm_port, client_port, accessible_paths);
     char *ip_address = get_ip_address();
     register_with_naming_server(ss, ip_address, nm_port, client_port);
+
+    char *ssi[3] = {ip, argv[2], argv[3]};
+
+    pthread_t heartbeat_thread;
+    if (pthread_create(&heartbeat_thread, NULL, heartbeat_sender, (void *)&ssi) != 0)
+    {
+        perror("Failed to create heartbeat sender thread");
+        log_message(LOG_FILE, "Failed to create heartbeat sender thread.");
+        return 1;
+    }
+    pthread_detach(heartbeat_thread);
+
     start_storage_server(ss, client_port);
 
     destroy_storage_server(ss);
