@@ -265,19 +265,14 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
         int nm_port, client_port, id;
         char accessible_paths[BUFFER_SIZE];
         sscanf(buffer, "%s %s %d %d %s", command, ip, &nm_port, &client_port, accessible_paths); // change to add id
+        // id = client_port; have to add
         register_storage_server(ns, ip, nm_port, client_port, accessible_paths,id);
         snprintf(buffer, BUFFER_SIZE, "%s", REGISTER_SUCCESS);
         send(client_sockfd, buffer, strlen(buffer), 0);
         printf("Sent REGISTER_SUCCESS to Storage Server.\n");
     }
     else if (strcmp(command, "READ") == 0) {
-        // const char *initial_ack = "ACK_CONN_ESTABLISHED";
-        // if (send(client_sockfd, initial_ack, strlen(initial_ack), 0) < 0) {
-        //     perror("Failed to send initial ACK");
-        //     close(client_sockfd);
-        //     return;
-        // }
-        // printf("Sent initial ACK to client.\n");
+        
         char path[BUFFER_SIZE];
         sscanf(buffer, "%*s %s", path); // Extract path
         StorageServerInfo *ssi = hashmap_search(ns->path_map, path);
@@ -296,13 +291,7 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
         }
     }
     else if (strcmp(command, "WRITE") == 0) {
-        // const char *initial_ack = "ACK_CONN_ESTABLISHED";
-        // if (send(client_sockfd, initial_ack, strlen(initial_ack), 0) < 0) {
-        //     perror("Failed to send initial ACK");
-        //     close(client_sockfd);
-        //     return;
-        // }
-        // printf("Sent initial ACK to client.\n");
+        
         char path[BUFFER_SIZE];
         sscanf(buffer, "%*s %s", path); // Extract path
         StorageServerInfo *ssi = hashmap_search(ns->path_map, path);
@@ -321,13 +310,7 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
         }
     }
     else if (strcmp(command, "DELETE") == 0) {
-        // const char *initial_ack = "ACK_CONN_ESTABLISHED";
-        // if (send(client_sockfd, initial_ack, strlen(initial_ack), 0) < 0) {
-        //     perror("Failed to send initial ACK");
-        //     close(client_sockfd);
-        //     return;
-        // }
-        // printf("Sent initial ACK to client.\n");
+        
         char path[BUFFER_SIZE];
         sscanf(buffer, "%*s %s", path); // Extract path
         StorageServerInfo *ssi = hashmap_search(ns->path_map, path);
@@ -346,13 +329,7 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
         }
     }
     else if (strcmp(command, "STREAM") == 0) {
-        // const char *initial_ack = "ACK_CONN_ESTABLISHED";
-        // if (send(client_sockfd, initial_ack, strlen(initial_ack), 0) < 0) {
-        //     perror("Failed to send initial ACK");
-        //     close(client_sockfd);
-        //     return;
-        // }
-        // printf("Sent initial ACK to client.\n");
+        
         char path[BUFFER_SIZE];
         sscanf(buffer, "%*s %s", path); // Extract path
         StorageServerInfo *ssi = hashmap_search(ns->path_map, path);
@@ -371,13 +348,7 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
         }
     }
     else if (strcmp(command, "GET") == 0){
-        // const char *initial_ack = "ACK_CONN_ESTABLISHED";
-        // if (send(client_sockfd, initial_ack, strlen(initial_ack), 0) < 0) {
-        //     perror("Failed to send initial ACK");
-        //     close(client_sockfd);
-        //     return;
-        // }
-        // printf("Sent initial ACK to client.\n");
+        
         char paths[BUFFER_SIZE];
         for(int i = 0; i < ns->accessible_paths_count; i++){
             strcat(paths, ns->accessible_paths[i]);
@@ -390,23 +361,11 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
         printf("Directed GET request to Client\n");
     }
     else if (strcmp(command, "CREATE") == 0){
-        // const char *initial_ack = "ACK_CONN_ESTABLISHED";
-        // if (send(client_sockfd, initial_ack, strlen(initial_ack), 0) < 0) {
-        //     perror("Failed to send initial ACK");
-        //     close(client_sockfd);
-        //     return;
-        // }
-        // printf("Sent initial ACK to client.\n");
+        
 
     }
     else if (strcmp(command, "COPY") == 0){
-        // const char *initial_ack = "ACK_CONN_ESTABLISHED";
-        // if (send(client_sockfd, initial_ack, strlen(initial_ack), 0) < 0) {
-        //     perror("Failed to send initial ACK");
-        //     close(client_sockfd);
-        //     return;
-        // }
-        // printf("Sent initial ACK to client.\n");
+        
 
     }
     else {
@@ -416,14 +375,6 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
         log_message(LOG_FILE, log_entry);
         printf("Received unknown command: %s\n", command);
     }
-    // const char *final_ack = "ACK_DATA_SENT";
-    // if (send(client_sockfd, final_ack, strlen(final_ack), 0) < 0) {
-    //     perror("Failed to send final ACK");
-    //     log_message(LOG_FILE, "Failed to send final ACK to client.");
-    //     // Handle the error if necessary
-    // } else {
-    //     printf("Sent final ACK to client.\n");
-    // }
     close(client_sockfd);
 }
 

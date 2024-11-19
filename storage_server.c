@@ -8,6 +8,12 @@
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <sys/types.h>
+#include <ifaddrs.h>
+#include <netdb.h>
+#include <net/if.h>
+#include <sys/ioctl.h>
+#include <fcntl.h>
+#include <ctype.h>
 
 #define BUFFER_SIZE 1024
 #define LOG_FILE "storage_server.log"
@@ -64,6 +70,45 @@ void error(const char *msg) {
     perror(msg);
     // Optionally log the error
     exit(1);
+}
+
+char* get_ip_address() {
+    struct ifaddrs *ifaddr, *ifa;
+    int family, s;
+    static char ip[NI_MAXHOST];
+
+    if (getifaddrs(&ifaddr) == -1) {
+        error("Error in getifaddrs");
+        exit(EXIT_FAILURE);
+    }
+
+    /* Walk through linked list of interfaces */
+    for (ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next) {
+        if (ifa->ifa_addr == NULL)
+            continue;
+
+        family = ifa->ifa_addr->sa_family;
+
+        /* Check for IPv4 interface, excluding loopback */
+        if (family == AF_INET && !(ifa->ifa_flags & IFF_LOOPBACK)) {
+            s = getnameinfo(ifa->ifa_addr, sizeof(struct sockaddr_in),
+                            ip, NI_MAXHOST, NULL, 0, NI_NUMERICHOST);
+            if (s != 0) {
+                fprintf(stderr, "Error in getnameinfo: %s\n", gai_strerror(s));
+                exit(EXIT_FAILURE);
+            }
+            break;  // Use the first non-loopback IPv4 address found
+        }
+    }
+
+    freeifaddrs(ifaddr);
+
+    if (*ip == '\0') {
+        fprintf(stderr, "No non-loopback interface found.\n");
+        exit(EXIT_FAILURE);
+    }
+
+    return ip;
 }
 
 // Logging Function
@@ -490,7 +535,8 @@ int main(int argc, char *argv[]) {
     const char *accessible_paths = argv[4];
 
     StorageServer *ss = create_storage_server(ip, nm_port, client_port, accessible_paths);
-    register_with_naming_server(ss, ip, nm_port, client_port);
+    char *ip_address = get_ip_address();
+    register_with_naming_server(ss, ip_address, nm_port, client_port);
     start_storage_server(ss, client_port);
 
     destroy_storage_server(ss);

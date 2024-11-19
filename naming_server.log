@@ -207,3 +207,37 @@ STREAM request for './tmp/te.mp3' directed to SS: 172.20.10.3:6000
 Accepted connection from 172.20.10.3:47104
 Received request: REGISTER 172.20.10.3 5000 6001 ./tmp/file1.txt,./tmp/file2.txt
 Registration stopped: Storage Server already registered.
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 192.168.1.158:50010
+Received request: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+Registered SS: 192.168.1.158:8080, Client Port: 1, Paths: ./tmp/file1.txt
+Accepted connection from 192.168.1.158:50025
+Received request: REGISTER 192.168.1.158 8080 2 ./tmp/file2.txt,./tmp/StarWars3.wav
+Registration stopped: Storage Server already registered.
+Accepted connection from 192.168.1.158:50037
+Received request: STREAM ./tmp/StarWars3.wav
+STREAM request for './tmp/StarWars3.wav' failed: File not found.
+Accepted connection from 192.168.1.158:50047
+Received request: GET
+GET request directed to Client
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 192.168.1.158:50084
+Received request: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+Registered SS: 192.168.1.158:8080, Client Port: 1, Paths: ./tmp/file1.txt
+Accepted connection from 192.168.1.158:50087
+Received request: REGISTER 192.168.1.158 8080 2 ./tmp/file2.txt,./tmp/StarWars3.wav
+Registered SS: 192.168.1.158:8080, Client Port: 2, Paths: ./tmp/file2.txt,./tmp/StarWars3.wav
+Accepted connection from 192.168.1.158:50120
+Received request: STREAM ./tmp/StarWars3.wav
+STREAM request for './tmp/StarWars3.wav' directed to SS: 192.168.1.158:2
+Accepted connection from 192.168.1.158:50709
+Received request: STREAM ./tmp/StarWars3.wav
+STREAM request for './tmp/StarWars3.wav' directed to SS: 192.168.1.158:2
+Accepted connection from 192.168.1.158:50726
+Received request: STREAM ./tmp/StarWars3.wav
+STREAM request for './tmp/StarWars3.wav' directed to SS: 192.168.1.158:2
+Accepted connection from 192.168.1.158:50739
+Received request: STREAM ./tmp/StarWars3.wav
+STREAM request for './tmp/StarWars3.wav' directed to SS: 192.168.1.158:2
