@@ -17,10 +17,13 @@
 #define ERR_WRITE_FAILED "ERR_WRITE_FAILED"
 #define ERR_DELETE_FAILED "ERR_DELETE_FAILED"
 #define ERR_UNKNOWN_COMMAND "ERR_UNKNOWN_COMMAND"
+#define ERR_MEMORY_ALLOCATION "ERR_MEMORY_ALLOCATION"
 #define WRITE_SUCCESS "WRITE_SUCCESS"
 #define DELETE_SUCCESS "DELETE_SUCCESS"
 #define READ_SUCCESS "READ_SUCCESS"
 #define STREAM_SUCCESS "STREAM_SUCCESS"
+#define WRITE_PENDING "WRITE_PENDING"
+#define ACK_WRITE_REQUEST_RECEIVED "ACK_WRITE_REQUEST_RECEIVED"
 
 // Storage Server Structure
 typedef struct {
@@ -35,6 +38,13 @@ typedef struct {
     int client_sockfd;
 } ClientHandlerArgs;
 
+// AsyncWriteArgs Structure (Global Definition)
+typedef struct {
+    char *path;
+    char *data;
+    int data_length;
+} AsyncWriteArgs;
+
 // Mutex for File Operations
 pthread_mutex_t file_mutex = PTHREAD_MUTEX_INITIALIZER;
 
@@ -47,6 +57,7 @@ void register_with_naming_server(StorageServer *ss, const char *ip, int nm_port,
 void handle_client_request(StorageServer *ss, int client_sockfd);
 void* client_handler(void *arg);
 void start_storage_server(StorageServer *ss, int client_port);
+void* asynchronous_write_handler(void *arg);
 
 // Error Handling Function
 void error(const char *msg) {
@@ -90,7 +101,8 @@ StorageServer* create_storage_server(const char *ip, int nm_port, int client_por
         error("Failed to connect to Naming Server");
     }
 
-    strncpy(ss->accessible_paths, accessible_paths, BUFFER_SIZE);
+    strncpy(ss->accessible_paths, accessible_paths, BUFFER_SIZE - 1);
+    ss->accessible_paths[BUFFER_SIZE - 1] = '\0'; // Ensure null-termination
 
     // Log the connection to Naming Server
     char log_entry[BUFFER_SIZE];
@@ -188,10 +200,14 @@ void handle_client_request(StorageServer *ss, int client_sockfd) {
         int data_length = atoi(data_length_str);
         int is_sync = (strcmp(sync_flag, "--SYNC") == 0) ? 1 : 0;
 
+        // **Send acknowledgment to the client**
+        snprintf(buffer, BUFFER_SIZE, "ACK_WRITE_REQUEST_RECEIVED");
+        send(client_sockfd, buffer, strlen(buffer), 0);
+
         // Receive data separately
         char *data = malloc(data_length + 1);
         if (data == NULL) {
-            snprintf(buffer, BUFFER_SIZE, "ERR_MEMORY_ALLOCATION");
+            snprintf(buffer, BUFFER_SIZE, "%s", ERR_MEMORY_ALLOCATION);
             send(client_sockfd, buffer, strlen(buffer), 0);
             snprintf(log_entry, BUFFER_SIZE, "WRITE failed: Memory allocation error.");
             log_message(LOG_FILE, log_entry);
@@ -209,9 +225,9 @@ void handle_client_request(StorageServer *ss, int client_sockfd) {
 
             if (is_sync) {
                 // Synchronous write
-                FILE *file = fopen(path, "a");
+                FILE *file = fopen(path, "w");
                 if (file == NULL) {
-                    snprintf(buffer, BUFFER_SIZE, "ERR_WRITE_FAILED");
+                    snprintf(buffer, BUFFER_SIZE, "%s", ERR_WRITE_FAILED);
                     send(client_sockfd, buffer, strlen(buffer), 0);
                     snprintf(log_entry, BUFFER_SIZE, "WRITE failed: Unable to open file - %.1019s", path);
                     log_message(LOG_FILE, log_entry);
@@ -227,24 +243,43 @@ void handle_client_request(StorageServer *ss, int client_sockfd) {
                 }
                 free(data);
             } else {
-                // Asynchronous write (currently treated as synchronous)
-                FILE *file = fopen(path, "a");
-                if (file == NULL) {
-                    snprintf(buffer, BUFFER_SIZE, "ERR_WRITE_FAILED");
+                // Asynchronous write
+                // Send immediate acknowledgment
+                snprintf(buffer, BUFFER_SIZE, "WRITE_PENDING");
+                send(client_sockfd, buffer, strlen(buffer), 0);
+                snprintf(log_entry, BUFFER_SIZE, "WRITE request accepted asynchronously for path: %s", path);
+                log_message(LOG_FILE, log_entry);
+                printf("WRITE request accepted asynchronously for path: %s\n", path);
+
+                // Create a background thread to write data
+                AsyncWriteArgs *args = malloc(sizeof(AsyncWriteArgs));
+                if (args == NULL) {
+                    perror("Failed to allocate memory for AsyncWriteArgs");
+                    snprintf(buffer, BUFFER_SIZE, "ERR_MEMORY_ALLOCATION");
                     send(client_sockfd, buffer, strlen(buffer), 0);
-                    snprintf(log_entry, BUFFER_SIZE, "WRITE failed: Unable to open file - %.1019s", path);
+                    snprintf(log_entry, BUFFER_SIZE, "Asynchronous WRITE failed: Memory allocation error.");
                     log_message(LOG_FILE, log_entry);
-                    printf("WRITE failed: Unable to open file - %s\n", path);
+                    printf("Asynchronous WRITE failed: Memory allocation error.\n");
+                    free(data);
                 } else {
-                    fwrite(data, 1, data_length, file);
-                    fclose(file);
-                    snprintf(buffer, BUFFER_SIZE, "WRITE_SUCCESS");
-                    send(client_sockfd, buffer, strlen(buffer), 0);
-                    snprintf(log_entry, BUFFER_SIZE, "WRITE successful: %.1019s, Data Length: %d (Asynchronous treated as synchronous)", path, data_length);
-                    log_message(LOG_FILE, log_entry);
-                    printf("WRITE successful: %s, Data Length: %d (Asynchronous treated as synchronous)\n", path, data_length);
+                    args->path = strdup(path);
+                    args->data = data; // Do not free data here
+                    args->data_length = data_length;
+
+                    pthread_t write_thread;
+                    if (pthread_create(&write_thread, NULL, asynchronous_write_handler, args) != 0) {
+                        perror("Failed to create asynchronous write thread");
+                        log_message(LOG_FILE, "Failed to create asynchronous write thread.");
+                        snprintf(buffer, BUFFER_SIZE, "ERR_WRITE_FAILED");
+                        send(client_sockfd, buffer, strlen(buffer), 0);
+                        printf("Asynchronous WRITE failed: Unable to create thread.\n");
+                        free(args->path);
+                        free(args->data);
+                        free(args);
+                    } else {
+                        pthread_detach(write_thread);
+                    }
                 }
-                free(data);
             }
         }
     }
@@ -295,6 +330,25 @@ void handle_client_request(StorageServer *ss, int client_sockfd) {
             printf("STREAM successful: %s\n", path);
         }
     }
+    else if (strcmp(command, "GET") == 0){
+    // Replace commas with newlines in accessible_paths
+        char paths[BUFFER_SIZE] = "";
+        strncpy(paths, ss->accessible_paths, BUFFER_SIZE - 1);
+        paths[BUFFER_SIZE - 1] = '\0'; // Ensure null-termination
+
+        // Replace commas with newlines
+        for(int i = 0; i < strlen(paths); i++) {
+            if(paths[i] == ',') {
+                paths[i] = '\n';
+            }
+        }
+
+        // Send the formatted paths to the client
+        send(client_sockfd, paths, strlen(paths), 0);
+        snprintf(log_entry, BUFFER_SIZE, "GET request directed to Client");
+        log_message(LOG_FILE, log_entry);
+        printf("Directed GET request to Client\n");
+    }
     else {
         snprintf(buffer, BUFFER_SIZE, "%s", ERR_UNKNOWN_COMMAND);
         send(client_sockfd, buffer, strlen(buffer), 0);
@@ -305,6 +359,42 @@ void handle_client_request(StorageServer *ss, int client_sockfd) {
 
     pthread_mutex_unlock(&file_mutex);
     close(client_sockfd);
+}
+
+// Asynchronous write handler function
+void* asynchronous_write_handler(void *arg) {
+    AsyncWriteArgs *args = (AsyncWriteArgs *)arg;
+
+    // Simulate delay for asynchronous processing
+    sleep(2); // Adjust as needed for testing
+
+    pthread_mutex_lock(&file_mutex);
+
+    FILE *file = fopen(args->path, "a");
+    if (file == NULL) {
+        // Log error
+        char log_entry[BUFFER_SIZE];
+        snprintf(log_entry, BUFFER_SIZE, "Asynchronous WRITE failed: Unable to open file - %.1019s", args->path);
+        log_message(LOG_FILE, log_entry);
+        printf("Asynchronous WRITE failed: Unable to open file - %s\n", args->path);
+    } else {
+        fwrite(args->data, 1, args->data_length, file);
+        fclose(file);
+        // Log success
+        char log_entry[BUFFER_SIZE];
+        snprintf(log_entry, BUFFER_SIZE, "Asynchronous WRITE successful: %.1019s, Data Length: %d", args->path, args->data_length);
+        log_message(LOG_FILE, log_entry);
+        printf("Asynchronous WRITE successful: %s, Data Length: %d\n", args->path, args->data_length);
+    }
+
+    pthread_mutex_unlock(&file_mutex);
+
+    // Free allocated memory
+    free(args->path);
+    free(args->data);
+    free(args);
+
+    return NULL;
 }
 
 // Client Handler Thread Function

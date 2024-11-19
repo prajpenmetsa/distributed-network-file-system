@@ -126,3 +126,84 @@ READ request for './tmp/file2.txt' directed to SS: 192.168.1.118:1
 Accepted connection from 192.168.1.118:53489
 Received request: GET
 GET request directed to Client
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 172.20.10.3:36534
+Received request: REGISTER 172.20.10.3 5000 6000 /tmp/file1.txt,/tmp/file2.txt
+Registered SS: 172.20.10.3:5000, Client Port: 6000, Paths: /tmp/file1.txt,/tmp/file2.txt
+Accepted connection from 172.20.10.3:55110
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' failed: File not found.
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 172.20.10.3:46358
+Received request: REGISTER 172.20.10.3 5000 6000 ./tmp/file1.txt,./tmp/file2.txt
+Registered SS: 172.20.10.3:5000, Client Port: 6000, Paths: ./tmp/file1.txt,./tmp/file2.txt
+Accepted connection from 172.20.10.3:45140
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 172.20.10.3:6000
+Accepted connection from 172.20.10.3:33376
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 172.20.10.3:6000
+Accepted connection from 172.20.10.3:52668
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 172.20.10.3:6000
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 172.20.10.3:49312
+Received request: REGISTER 172.20.10.3 5000 6000 ./tmp/file1.txt,./tmp/file2.txt
+Registered SS: 172.20.10.3:5000, Client Port: 6000, Paths: ./tmp/file1.txt,./tmp/file2.txt
+Accepted connection from 172.20.10.3:59910
+Received request: WRITE ./tmp/file2.txt 11 --SYNC
+WRITE request for './tmp/file2.txt' directed to SS: 172.20.10.3:6000
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 172.20.10.3:39140
+Received request: REGISTER 172.20.10.3 5000 6000 ./tmp/file1.txt,./tmp/file2.txt
+Registered SS: 172.20.10.3:5000, Client Port: 6000, Paths: ./tmp/file1.txt,./tmp/file2.txt
+Accepted connection from 172.20.10.3:36690
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 172.20.10.3:6000
+Accepted connection from 172.20.10.3:59456
+Received request: GET
+GET request directed to Client
+Accepted connection from 172.20.10.3:42360
+Received request: WRITE ./tmp/file2.txt 11 --SYNC
+WRITE request for './tmp/file2.txt' directed to SS: 172.20.10.3:6000
+Accepted connection from 172.20.10.3:54366
+Received request: WRITE ./tmp/file2.txt 9
+WRITE request for './tmp/file2.txt' directed to SS: 172.20.10.3:6000
+Accepted connection from 172.20.10.3:34770
+Received request: WRITE ./tmp/file2.txt 10 --SYNC
+WRITE request for './tmp/file2.txt' directed to SS: 172.20.10.3:6000
+Accepted connection from 172.20.10.3:42954
+Received request: GET
+GET request directed to Client
+Accepted connection from 172.20.10.3:42870
+Received request: STREAM ./tmp/te.mp3
+STREAM request for './tmp/te.mp3' failed: File not found.
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 172.20.10.3:37912
+Received request: REGISTER 172.20.10.3 5000 6000 ./tmp/file1.txt,./tmp/file2.txt,./tmp/te.mp3,./tmp/StarWars3.wav
+Registered SS: 172.20.10.3:5000, Client Port: 6000, Paths: ./tmp/file1.txt,./tmp/file2.txt,./tmp/te.mp3,./tmp/StarWars3.wav
+Accepted connection from 172.20.10.3:34116
+Received request: GET
+GET request directed to Client
+Accepted connection from 172.20.10.3:51230
+Received request: STREAM ./tmp/te.mp3
+STREAM request for './tmp/te.mp3' directed to SS: 172.20.10.3:6000
+Accepted connection from 172.20.10.3:56250
+Received request: STREAM ./tmp/StarWars3.wav
+STREAM request for './tmp/StarWars3.wav' directed to SS: 172.20.10.3:6000
+Accepted connection from 172.20.10.3:57578
+Received request: WRITE ./tmp/file2.txt 24 --SYNC
+WRITE request for './tmp/file2.txt' directed to SS: 172.20.10.3:6000
+Accepted connection from 172.20.10.3:42994
+Received request: STREAM ./tmp/te.mp3
+STREAM request for './tmp/te.mp3' directed to SS: 172.20.10.3:6000
+Accepted connection from 172.20.10.3:47104
+Received request: REGISTER 172.20.10.3 5000 6001 ./tmp/file1.txt,./tmp/file2.txt
+Registration stopped: Storage Server already registered.

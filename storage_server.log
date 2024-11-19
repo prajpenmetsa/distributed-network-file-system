@@ -80,3 +80,63 @@ Received request: WRITE ./tmp/file2.txt 7wasssup
 Connected to Naming Server at 192.168.1.118:8080
 Sent REGISTER to Naming Server: REGISTER 192.168.1.118 8080 1 ./tmp/file1.txt,./tmp/file2.txt
 REGISTER_SUCCESS
+Connected to Naming Server at 172.20.10.3:5000
+Sent REGISTER to Naming Server: REGISTER 172.20.10.3 5000 6000 /tmp/file1.txt,/tmp/file2.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 6000
+Connected to Naming Server at 172.20.10.3:5000
+Sent REGISTER to Naming Server: REGISTER 172.20.10.3 5000 6000 ./tmp/file1.txt,./tmp/file2.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 6000
+Accepted client connection from 172.20.10.3:58794
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Accepted client connection from 172.20.10.3:60442
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Accepted client connection from 172.20.10.3:38520
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Connected to Naming Server at 172.20.10.3:5000
+Sent REGISTER to Naming Server: REGISTER 172.20.10.3 5000 6000 ./tmp/file1.txt,./tmp/file2.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 6000
+Accepted client connection from 172.20.10.3:50358
+Received request: WRITE ./tmp/file2.txt 11 --SYNChello world
+Connected to Naming Server at 172.20.10.3:5000
+Sent REGISTER to Naming Server: REGISTER 172.20.10.3 5000 6000 ./tmp/file1.txt,./tmp/file2.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 6000
+Accepted client connection from 172.20.10.3:42156
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Accepted client connection from 172.20.10.3:35548
+Received request: WRITE ./tmp/file2.txt 11 --SYNC
+WRITE successful: ./tmp/file2.txt, Data Length: 11
+Accepted client connection from 172.20.10.3:43012
+Received request: WRITE ./tmp/file2.txt 9
+WRITE request accepted asynchronously for path: ./tmp/file2.txt
+Asynchronous WRITE successful: ./tmp/file2.txt, Data Length: 9
+Accepted client connection from 172.20.10.3:60992
+Received request: WRITE ./tmp/file2.txt 10 --SYNC
+WRITE successful: ./tmp/file2.txt, Data Length: 10
+Connected to Naming Server at 172.20.10.3:5000
+Sent REGISTER to Naming Server: REGISTER 172.20.10.3 5000 6000 ./tmp/file1.txt,./tmp/file2.txt,./tmp/te.mp3,./tmp/StarWars3.wav
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 6000
+Accepted client connection from 172.20.10.3:56110
+Received request: STREAM ./tmp/te.mp3
+STREAM successful: ./tmp/te.mp3
+Accepted client connection from 172.20.10.3:45772
+Received request: STREAM ./tmp/StarWars3.wav
+STREAM successful: ./tmp/StarWars3.wav
+Accepted client connection from 172.20.10.3:38060
+Received request: WRITE ./tmp/file2.txt 24 --SYNC
+WRITE successful: ./tmp/file2.txt, Data Length: 24
+Accepted client connection from 172.20.10.3:57178
+Received request: STREAM ./tmp/te.mp3
+STREAM successful: ./tmp/te.mp3
+Connected to Naming Server at 172.20.10.3:5000
+Sent REGISTER to Naming Server: REGISTER 172.20.10.3 5000 6001 ./tmp/file1.txt,./tmp/file2.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 6001

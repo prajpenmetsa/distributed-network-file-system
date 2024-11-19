@@ -12,11 +12,14 @@
 #define ERR_WRITE_FAILED "ERR_WRITE_FAILED"
 #define ERR_DELETE_FAILED "ERR_DELETE_FAILED"
 #define ERR_UNKNOWN_COMMAND "ERR_UNKNOWN_COMMAND"
+#define ERR_MEMORY_ALLOCATION "ERR_MEMORY_ALLOCATION"
 #define REGISTER_SUCCESS "REGISTER_SUCCESS"
 #define READ_SUCCESS "READ_SUCCESS"
 #define WRITE_SUCCESS "WRITE_SUCCESS"
 #define DELETE_SUCCESS "DELETE_SUCCESS"
 #define STREAM_SUCCESS "STREAM_SUCCESS"
+#define WRITE_PENDING "WRITE_PENDING"
+#define ACK_WRITE_REQUEST_RECEIVED "ACK_WRITE_REQUEST_RECEIVED"
 
 // Client Structure
 typedef struct {
@@ -34,6 +37,7 @@ void read_file(const char *nm_ip, int nm_port, const char *path);
 void write_file(const char *nm_ip, int nm_port, const char *path, const char *data, int is_sync);
 void delete_file(const char *nm_ip, int nm_port, const char *path);
 void stream_audio(const char *nm_ip, int nm_port, const char *path);
+void get_all_paths(const char *nm_ip, int nm_port);
 
 // Error Handling Function
 void error(const char *msg) {
@@ -180,19 +184,41 @@ void write_file(const char *nm_ip, int nm_port, const char *path, const char *da
     Client *ss_client = create_client(ss_ip, ss_port);
     send_request(ss_client, request);
 
-    // Send data separately
-    if (send(ss_client->sockfd, data, strlen(data), 0) < 0) {
-        error("Failed to send data to Storage Server");
-    }
-    printf("Sent data to Storage Server.\n");
-
-    // Receive acknowledgment
+    // **Receive acknowledgment from the Storage Server**
     bytes_received = recv(ss_client->sockfd, buffer, BUFFER_SIZE - 1, 0);
     if (bytes_received < 0) {
         error("Failed to receive acknowledgment from Storage Server");
     }
     buffer[bytes_received] = '\0';
-    printf("Storage Server Response: %s\n", buffer);
+    printf("Received acknowledgment from Storage Server: %s\n", buffer);
+
+    // **Handle responses**
+    if (strcmp(buffer, "ACK_WRITE_REQUEST_RECEIVED") == 0) {
+        // Send data separately
+        if (send(ss_client->sockfd, data, strlen(data), 0) < 0) {
+            error("Failed to send data to Storage Server");
+        }
+        printf("Sent data to Storage Server.\n");
+
+        // Receive final acknowledgment
+        bytes_received = recv(ss_client->sockfd, buffer, BUFFER_SIZE - 1, 0);
+        if (bytes_received < 0) {
+            error("Failed to receive final acknowledgment from Storage Server");
+        }
+        buffer[bytes_received] = '\0';
+
+        // **Handle responses**
+        if (strcmp(buffer, WRITE_SUCCESS) == 0) {
+            printf("Synchronous write completed successfully.\n");
+        } else if (strcmp(buffer, WRITE_PENDING) == 0) {
+            printf("Asynchronous write accepted. You will be notified upon completion.\n");
+        } else {
+            printf("Storage Server Response: %s\n", buffer);
+        }
+    }
+    else {
+        printf("Unexpected response from Storage Server: %s\n", buffer);
+    }
 
     destroy_client(ss_client);
 }
@@ -289,7 +315,8 @@ void stream_audio(const char *nm_ip, int nm_port, const char *path) {
     // Receive and stream audio data
     printf("Streaming audio file: %s\n", path);
     while ((bytes_received = recv(ss_client->sockfd, buffer, BUFFER_SIZE, 0)) > 0) {
-        if (strcmp(buffer, STREAM_SUCCESS) == 0) {
+        // Check for STREAM_SUCCESS
+        if (bytes_received == strlen(STREAM_SUCCESS) && strncmp(buffer, STREAM_SUCCESS, strlen(STREAM_SUCCESS)) == 0) {
             break;
         }
         fwrite(buffer, 1, bytes_received, mpv_pipe);
@@ -301,48 +328,28 @@ void stream_audio(const char *nm_ip, int nm_port, const char *path) {
     destroy_client(ss_client);
 }
 
+// Get All Paths from Naming Server
 void get_all_paths(const char *nm_ip, int nm_port){
     Client *nm_client = create_client(nm_ip, nm_port);
     char request[BUFFER_SIZE];
     snprintf(request, BUFFER_SIZE, "GET");
     send_request(nm_client, request);
 
-    // char ack_buffer[BUFFER_SIZE];
-    // int bytes_received = recv(nm_client->sockfd, ack_buffer, BUFFER_SIZE - 1, 0);
-    // if (bytes_received < 0) {
-    //     perror("Failed to receive initial ACK");
-    // } else {
-    //     ack_buffer[bytes_received] = '\0';
-    //     printf("Received initial ACK from server: %s\n", ack_buffer);
-    //     if (strcmp(ack_buffer, "ACK_CONN_ESTABLISHED") != 0) {
-    //         error("Failed to establish connection with Naming Server");
-    //     }
-    // }
-
     char buffer[BUFFER_SIZE];
-    int bytes_received = recv(nm_client->sockfd, buffer, BUFFER_SIZE - 1, 0);
-    if (bytes_received < 0) {
-        error("Failed to receive details from Naming Server");
+    int bytes_received;
+    printf("Available Paths:\n");
+    while ((bytes_received = recv(nm_client->sockfd, buffer, BUFFER_SIZE - 1, 0)) > 0) {
+        buffer[bytes_received] = '\0';
+        printf("%s", buffer);
+        if (bytes_received < BUFFER_SIZE - 1) {
+            break; // Assume end of message
+        }
     }
-    printf("PATHS:\n");
-    printf("%s", buffer);
-    printf("END\n");
+    printf("\n");
 
-    // bytes_received = recv(nm_client->sockfd, ack_buffer, BUFFER_SIZE - 1, 0);
-    // if (bytes_received < 0) {
-    //     printf("wassup");
-    //     fflush(stdout);
-    //     perror("Failed to receive final ACK");
-    //     // Handle error
-    // } else {
-    //     ack_buffer[bytes_received] = '\0';
-    //     printf("Received final ACK from server: %s\n", ack_buffer);
-    //     if (strcmp(ack_buffer, "ACK_DATA_SENT") != 0) {
-    //         // Handle unexpected ACK
-    //         printf("lite");
-    //     }
-    // }
+    destroy_client(nm_client);
 }
+
 
 int main(int argc, char *argv[]) {
     if (argc != 3) {
@@ -415,12 +422,12 @@ int main(int argc, char *argv[]) {
             path[strcspn(path, "\n")] = '\0'; // Remove newline
             stream_audio(nm_ip, nm_port, path);
         }
+        else if (choice == 5){
+            get_all_paths(nm_ip,nm_port);
+        }
         else if (choice == 6) {
             printf("Exiting client.\n");
             break;
-        }
-        else if (choice == 5){
-            get_all_paths(nm_ip,nm_port);
         }
         else {
             printf("Invalid choice. Please select between 1-6.\n");
