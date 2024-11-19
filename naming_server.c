@@ -636,8 +636,11 @@ void handle_client_request(NamingServer *ns, int client_sockfd)
                 }
                 pthread_mutex_unlock(&ns->lock);
 
+                // Send DELETE_SUCCESS to client
                 snprintf(buffer, BUFFER_SIZE, "DELETE_SUCCESS");
                 send(client_sockfd, buffer, strlen(buffer), 0);
+
+                // Log the successful deletion
                 snprintf(log_entry, BUFFER_SIZE, "DELETE successful for '%s' on SS: %s:%d", path, ssi->ip, ssi->client_port);
                 log_message(LOG_FILE, log_entry);
                 printf("DELETE successful for '%s' on SS: %s:%d\n", path, ssi->ip, ssi->client_port);
@@ -648,6 +651,12 @@ void handle_client_request(NamingServer *ns, int client_sockfd)
                 log_message(LOG_FILE, log_entry);
                 printf("DELETE failed on Storage Server: %s\n", buffer);
             }
+        } else {
+            snprintf(buffer, BUFFER_SIZE, "%s", ERR_FILE_NOT_FOUND);
+            send(client_sockfd, buffer, strlen(buffer), 0);
+            snprintf(log_entry, BUFFER_SIZE, "DELETE request for '%s' failed: File or directory not found.", path);
+            log_message(LOG_FILE, log_entry);
+            printf("DELETE request for '%s' failed: File or directory not found.\n", path);
         }
     }
     else if (strcmp(command, "STREAM") == 0)

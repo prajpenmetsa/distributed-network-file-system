@@ -227,46 +227,35 @@ void write_file(const char *nm_ip, int nm_port, const char *path, const char *da
 void delete_file(const char *nm_ip, int nm_port, const char *path) {
     // Connect to Naming Server
     Client *nm_client = create_client(nm_ip, nm_port);
+    if (nm_client == NULL) {
+        printf("Failed to connect to Naming Server.\n");
+        return;
+    }
+
     char request[BUFFER_SIZE];
     snprintf(request, BUFFER_SIZE, "DELETE %s", path);
     send_request(nm_client, request);
 
-    // Receive SS details
+    // Receive acknowledgment
     char buffer[BUFFER_SIZE];
     int bytes_received = recv(nm_client->sockfd, buffer, BUFFER_SIZE - 1, 0);
     if (bytes_received < 0) {
-        error("Failed to receive SS details from Naming Server");
-    }
-    buffer[bytes_received] = '\0';
-
-    // Check for error
-    if (strncmp(buffer, "ERR_", 4) == 0) {
-        printf("Naming Server Error: %s\n", buffer);
+        perror("Failed to receive response from Naming Server");
         destroy_client(nm_client);
         return;
     }
+    buffer[bytes_received] = '\0';
 
-    // Parse SS IP and Port
-    char ss_ip[INET_ADDRSTRLEN];
-    int ss_port;
-    sscanf(buffer, "IP: %s Port: %d", ss_ip, &ss_port);
+    // Handle the response
+    if (strcmp(buffer, "DELETE_SUCCESS") == 0) {
+        printf("File/Directory deleted successfully.\n");
+    } else if (strncmp(buffer, "ERR_", 4) == 0) {
+        printf("Naming Server Error: %s\n", buffer);
+    } else {
+        printf("Unexpected response from Naming Server: %s\n", buffer);
+    }
 
     destroy_client(nm_client);
-
-    // Connect to Storage Server
-    Client *ss_client = create_client(ss_ip, ss_port);
-    snprintf(request, BUFFER_SIZE, "DELETE %s", path);
-    send_request(ss_client, request);
-
-    // Receive acknowledgment
-    bytes_received = recv(ss_client->sockfd, buffer, BUFFER_SIZE - 1, 0);
-    if (bytes_received < 0) {
-        error("Failed to receive acknowledgment from Storage Server");
-    }
-    buffer[bytes_received] = '\0';
-    printf("Storage Server Response: %s\n", buffer);
-
-    destroy_client(ss_client);
 }
 
 // Stream Audio File via Naming Server and Storage Server
