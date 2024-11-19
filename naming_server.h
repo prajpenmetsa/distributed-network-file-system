@@ -70,6 +70,7 @@ unsigned int hash_function(const char *key, int num_buckets);
 void hashmap_insert(HashMap *map, const char *key, StorageServerInfo *value);
 StorageServerInfo* hashmap_search(NamingServer* nm, const char *key);
 void destroy_hashmap(HashMap *map);
+void hashmap_remove(HashMap *map, const char *key);
 void log_message(const char *filename, const char *message);
 NamingServer* create_naming_server(int port);
 void destroy_naming_server(NamingServer *ns);

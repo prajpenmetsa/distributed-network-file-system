@@ -352,11 +352,11 @@ void get_all_paths(const char *nm_ip, int nm_port, char* path){
     destroy_client(nm_client);
 }
 
-void create_file_or_directory(const char *nm_ip, int nm_port, const char *path, const char *name) {
+void create_file_or_directory(const char *nm_ip, int nm_port, const char *path, const char *name, int is_directory) {
     // Connect to Naming Server
     Client *nm_client = create_client(nm_ip, nm_port);
     char request[BUFFER_SIZE];
-    snprintf(request, BUFFER_SIZE, "CREATE %s %s", path, name);
+    snprintf(request, BUFFER_SIZE, "CREATE %s %s %d", path, name, is_directory);
     send_request(nm_client, request);
 
     // Receive acknowledgment
@@ -406,6 +406,51 @@ void copy_file_or_directory(const char *nm_ip, int nm_port, const char *source, 
     destroy_client(nm_client);
 }
 
+void get_file_info(const char *nm_ip, int nm_port, const char *path) {
+    // Connect to Naming Server
+    Client *nm_client = create_client(nm_ip, nm_port);
+    char request[BUFFER_SIZE];
+    snprintf(request, BUFFER_SIZE, "INFO %s", path);
+    send_request(nm_client, request);
+
+    // Receive SS details
+    char buffer[BUFFER_SIZE];
+    int bytes_received = recv(nm_client->sockfd, buffer, BUFFER_SIZE - 1, 0);
+    if (bytes_received < 0) {
+        error("Failed to receive SS details from Naming Server");
+    }
+    buffer[bytes_received] = '\0';
+
+    // Check for error
+    if (strncmp(buffer, "ERR_", 4) == 0) {
+        printf("Naming Server Error: %s\n", buffer);
+        destroy_client(nm_client);
+        return;
+    }
+
+    // Parse SS IP and Port
+    char ss_ip[INET_ADDRSTRLEN];
+    int ss_port;
+    sscanf(buffer, "IP: %s Port: %d", ss_ip, &ss_port);
+
+    destroy_client(nm_client);
+
+    // Connect to Storage Server
+    Client *ss_client = create_client(ss_ip, ss_port);
+    snprintf(request, BUFFER_SIZE, "INFO %s", path);
+    send_request(ss_client, request);
+
+    // Receive file info
+    bytes_received = recv(ss_client->sockfd, buffer, BUFFER_SIZE - 1, 0);
+    if (bytes_received < 0) {
+        error("Failed to receive file info from Storage Server");
+    }
+    buffer[bytes_received] = '\0';
+    printf("File/Directory Info:\n%s\n", buffer);
+
+    destroy_client(ss_client);
+}
+
 
 int main(int argc, char *argv[]) {
     if (argc != 3) {
@@ -422,16 +467,17 @@ int main(int argc, char *argv[]) {
     printf("Client Operations:\n");
     printf("1. Read File\n");
     printf("2. Write File\n");
-    printf("3. Delete File\n");
+    printf("3. Delete File/Directory\n");
     printf("4. Stream Audio File\n");
     printf("5. Get All Paths\n");
     printf("6. Create File/Directory\n");
     printf("7. Copy File/Directory\n");
-    printf("8. Exit\n");
+    printf("8. Get File/Directory Info\n");
+    printf("9. Exit\n");
 
     int choice;
     while (1) {
-        printf("\nEnter your choice (1-8): ");
+        printf("\nEnter your choice (1-9): ");
         if (scanf("%d", &choice) != 1) {
             printf("Invalid input. Please enter a number between 1 and 5.\n");
             // Clear the input buffer
@@ -490,6 +536,12 @@ int main(int argc, char *argv[]) {
         else if (choice == 6) {
             char path[BUFFER_SIZE];
             char name[BUFFER_SIZE];
+            char type_choice[BUFFER_SIZE];
+            printf("Do you want to create a file or a directory? (f/d): ");
+            fgets(type_choice, BUFFER_SIZE, stdin);
+            type_choice[strcspn(type_choice, "\n")] = '\0'; // Remove newline
+            int is_directory = (type_choice[0] == 'd' || type_choice[0] == 'D') ? 1 : 0;
+
             printf("Enter path where to create: ");
             fgets(path, BUFFER_SIZE, stdin);
             path[strcspn(path, "\n")] = '\0'; // Remove newline
@@ -498,8 +550,8 @@ int main(int argc, char *argv[]) {
             fgets(name, BUFFER_SIZE, stdin);
             name[strcspn(name, "\n")] = '\0'; // Remove newline
 
-            create_file_or_directory(nm_ip, nm_port, path, name);
-            }
+            create_file_or_directory(nm_ip, nm_port, path, name, is_directory);
+        }
         else if (choice == 7) {
             char source[BUFFER_SIZE];
             char destination[BUFFER_SIZE];
@@ -514,11 +566,19 @@ int main(int argc, char *argv[]) {
             copy_file_or_directory(nm_ip, nm_port, source, destination);
         }
         else if (choice == 8) {
+            char path[BUFFER_SIZE];
+            printf("Enter file/directory path to get info: ");
+            fgets(path, BUFFER_SIZE, stdin);
+            path[strcspn(path, "\n")] = '\0'; // Remove newline
+
+            get_file_info(nm_ip, nm_port, path);
+        }
+        else if (choice == 9) {
             printf("Exiting client.\n");
             break;
         }
         else {
-            printf("Invalid choice. Please select between 1-8.\n");
+            printf("Invalid choice. Please select between 1-9.\n");
         } 
     }  
     return 0;

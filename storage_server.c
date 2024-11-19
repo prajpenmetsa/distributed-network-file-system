@@ -204,6 +204,38 @@ int copy_directory(const char *source, const char *destination) {
     return 0;
 }
 
+// Function to recursively delete a directory
+int remove_directory_recursive(const char *path) {
+    DIR *dir = opendir(path);
+    if (!dir) {
+        return -1;
+    }
+
+    struct dirent *entry;
+    char full_path[BUFFER_SIZE];
+    while ((entry = readdir(dir)) != NULL) {
+        // Skip "." and ".."
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+        snprintf(full_path, BUFFER_SIZE, "%s/%s", path, entry->d_name);
+
+        struct stat statbuf;
+        if (stat(full_path, &statbuf) == 0) {
+            if (S_ISDIR(statbuf.st_mode)) {
+                // Recursively delete directory
+                remove_directory_recursive(full_path);
+            } else {
+                // Delete file
+                remove(full_path);
+            }
+        }
+    }
+    closedir(dir);
+    // Remove the directory itself
+    return rmdir(path);
+}
+
 // Handle Client Request
 void handle_client_request(StorageServer *ss, int client_sockfd)
 {
@@ -369,26 +401,47 @@ void handle_client_request(StorageServer *ss, int client_sockfd)
             }
         }
     }
-    else if (strcmp(command, "DELETE") == 0)
-    {
+    else if (strcmp(command, "DELETE") == 0) {
         char path[BUFFER_SIZE];
         sscanf(buffer, "%*s %s", path); // Extract path
 
-        if (remove(path) == 0)
-        {
-            snprintf(buffer, BUFFER_SIZE, "%s", DELETE_SUCCESS);
+        struct stat path_stat;
+        if (stat(path, &path_stat) != 0) {
+            snprintf(buffer, BUFFER_SIZE, "%s", ERR_FILE_NOT_FOUND);
             send(client_sockfd, buffer, strlen(buffer), 0);
-            snprintf(log_entry, BUFFER_SIZE, "DELETE successful: %s", path);
+            snprintf(log_entry, BUFFER_SIZE, "DELETE failed: Path not found - %s", path);
             log_message(LOG_FILE, log_entry);
-            printf("DELETE successful: %s\n", path);
-        }
-        else
-        {
-            snprintf(buffer, BUFFER_SIZE, "%s", ERR_DELETE_FAILED);
-            send(client_sockfd, buffer, strlen(buffer), 0);
-            snprintf(log_entry, BUFFER_SIZE, "DELETE failed: Unable to delete - %s", path);
-            log_message(LOG_FILE, log_entry);
-            printf("DELETE failed: Unable to delete - %s\n", path);
+            printf("DELETE failed: Path not found - %s\n", path);
+        } else {
+            int delete_result = -1;
+            if (S_ISDIR(path_stat.st_mode)) {
+                // Path is a directory
+                delete_result = remove_directory_recursive(path);
+            } else if (S_ISREG(path_stat.st_mode)) {
+                // Path is a regular file
+                delete_result = remove(path);
+            } else {
+                // Unsupported file type
+                snprintf(buffer, BUFFER_SIZE, "ERR_UNSUPPORTED_FILE_TYPE");
+                send(client_sockfd, buffer, strlen(buffer), 0);
+                snprintf(log_entry, BUFFER_SIZE, "DELETE failed: Unsupported file type - %s", path);
+                log_message(LOG_FILE, log_entry);
+                printf("DELETE failed: Unsupported file type - %s\n", path);
+            }
+
+            if (delete_result == 0) {
+                snprintf(buffer, BUFFER_SIZE, "DELETE_SUCCESS");
+                send(client_sockfd, buffer, strlen(buffer), 0);
+                snprintf(log_entry, BUFFER_SIZE, "DELETE successful: %s", path);
+                log_message(LOG_FILE, log_entry);
+                printf("DELETE successful: %s\n", path);
+            } else {
+                snprintf(buffer, BUFFER_SIZE, "%s", ERR_DELETE_FAILED);
+                send(client_sockfd, buffer, strlen(buffer), 0);
+                snprintf(log_entry, BUFFER_SIZE, "DELETE failed: Unable to delete - %s", path);
+                log_message(LOG_FILE, log_entry);
+                printf("DELETE failed: Unable to delete - %s\n", path);
+            }
         }
     }
     else if (strcmp(command, "STREAM") == 0)
@@ -452,7 +505,8 @@ void handle_client_request(StorageServer *ss, int client_sockfd)
     else if (strcmp(command, "CREATE") == 0) {
         char path[BUFFER_SIZE];
         char name[BUFFER_SIZE];
-        sscanf(buffer, "%*s %s %s", path, name); // Extract path and name
+        int is_directory;
+        sscanf(buffer, "%*s %s %s %d", path, name, &is_directory); // Extract path, name, and is_directory flag
 
         // Construct full path
         char full_path[BUFFER_SIZE];
@@ -466,21 +520,31 @@ void handle_client_request(StorageServer *ss, int client_sockfd)
             log_message(LOG_FILE, log_entry);
             printf("CREATE failed: Path already exists - %s\n", full_path);
         } else {
-            // Create an empty file
-            FILE *file = fopen(full_path, "w");
-            if (file == NULL) {
-                snprintf(buffer, BUFFER_SIZE, "%s", ERR_CREATE_FAILED);
-                send(client_sockfd, buffer, strlen(buffer), 0);
-                snprintf(log_entry, BUFFER_SIZE, "CREATE failed: Unable to create file - %s", full_path);
-                log_message(LOG_FILE, log_entry);
-                printf("CREATE failed: Unable to create file - %s\n", full_path);
+            int create_result = -1;
+            if (is_directory) {
+                // Create a directory
+                create_result = mkdir(full_path, 0755);
             } else {
-                fclose(file);
+                // Create an empty file
+                FILE *file = fopen(full_path, "w");
+                if (file != NULL) {
+                    fclose(file);
+                    create_result = 0;
+                }
+            }
+
+            if (create_result == 0) {
                 snprintf(buffer, BUFFER_SIZE, "CREATE_SUCCESS");
                 send(client_sockfd, buffer, strlen(buffer), 0);
                 snprintf(log_entry, BUFFER_SIZE, "CREATE successful: %s", full_path);
                 log_message(LOG_FILE, log_entry);
                 printf("CREATE successful: %s\n", full_path);
+            } else {
+                snprintf(buffer, BUFFER_SIZE, "%s", ERR_CREATE_FAILED);
+                send(client_sockfd, buffer, strlen(buffer), 0);
+                snprintf(log_entry, BUFFER_SIZE, "CREATE failed: Unable to create %s - %s", is_directory ? "directory" : "file", full_path);
+                log_message(LOG_FILE, log_entry);
+                printf("CREATE failed: Unable to create %s - %s\n", is_directory ? "directory" : "file", full_path);
             }
         }
     }
@@ -535,6 +599,32 @@ void handle_client_request(StorageServer *ss, int client_sockfd)
                     printf("COPY failed: Error during copy operation.\n");
                 }
             }
+        }
+    }
+    else if (strcmp(command, "INFO") == 0) {
+        char path[BUFFER_SIZE];
+        sscanf(buffer, "%*s %s", path); // Extract path
+
+        struct stat file_stat;
+        if (stat(path, &file_stat) != 0) {
+            snprintf(buffer, BUFFER_SIZE, "%s", ERR_FILE_NOT_FOUND);
+            send(client_sockfd, buffer, strlen(buffer), 0);
+            snprintf(log_entry, BUFFER_SIZE, "INFO failed: File not found - %s", path);
+            log_message(LOG_FILE, log_entry);
+            printf("INFO failed: File not found - %s\n", path);
+        } else {
+            char info_buffer[BUFFER_SIZE];
+            snprintf(info_buffer, BUFFER_SIZE,
+                    "Path: %s\nSize: %ld bytes\nPermissions: %o\nLast Modified: %s",
+                    path,
+                    file_stat.st_size,
+                    file_stat.st_mode & 0777,
+                    ctime(&file_stat.st_mtime));
+
+            send(client_sockfd, info_buffer, strlen(info_buffer), 0);
+            snprintf(log_entry, BUFFER_SIZE, "INFO successful: %s", path);
+            log_message(LOG_FILE, log_entry);
+            printf("INFO successful: %s\n", path);
         }
     }
     else

@@ -123,6 +123,51 @@ void hashmap_insert(HashMap *map, const char *key, StorageServerInfo *value)
 
     pthread_mutex_unlock(&map->locks[index]);
 }
+
+void hashmap_remove(HashMap *map, const char *key) {
+    if (map == NULL || key == NULL) {
+        return;
+    }
+
+    unsigned int index = hash_function(key, map->num_buckets);
+
+    pthread_mutex_lock(&map->locks[index]);
+
+    HashNode *node = map->buckets[index];
+    HashNode *prev = NULL;
+
+    while (node != NULL) {
+        if (strcmp(node->key, key) == 0) {
+            // Found the node to remove
+            if (prev == NULL) {
+                // Node is the first in the bucket
+                map->buckets[index] = node->next;
+            } else {
+                prev->next = node->next;
+            }
+
+            // Free the node's memory
+            free(node->key);
+            // Note: Assuming 'value' and 'backup' are managed elsewhere
+            // If they need to be freed here, include appropriate free() calls
+            free(node);
+
+            pthread_mutex_unlock(&map->locks[index]);
+            return;
+        }
+        prev = node;
+        node = node->next;
+    }
+
+    // Key not found; nothing to remove
+    pthread_mutex_unlock(&map->locks[index]);
+}
+
+// Utility function to check if a string starts with a given prefix
+int starts_with(const char *str, const char *prefix) {
+    return strncmp(str, prefix, strlen(prefix)) == 0;
+}
+
 void insert_cache(NamingServer *nm, const char *key, StorageServerInfo *value)
 {
     LRUNode *node = malloc(sizeof(LRUNode));
@@ -499,27 +544,110 @@ void handle_client_request(NamingServer *ns, int client_sockfd)
             printf("WRITE request for '%s' failed: File not found.\n", path);
         }
     }
-    else if (strcmp(command, "DELETE") == 0)
-    {
-
+    else if (strcmp(command, "DELETE") == 0) {
         char path[BUFFER_SIZE];
         sscanf(buffer, "%*s %s", path); // Extract path
         StorageServerInfo *ssi = hashmap_search(ns, path);
-        if (ssi && ssi->is_active)
-        {
-            snprintf(buffer, BUFFER_SIZE, "IP: %s Port: %d", ssi->ip, ssi->client_port);
-            send(client_sockfd, buffer, strlen(buffer), 0);
-            snprintf(log_entry, BUFFER_SIZE, "DELETE request for '%s' directed to SS: %s:%d", path, ssi->ip, ssi->client_port);
-            log_message(LOG_FILE, log_entry);
-            printf("Directed DELETE request for '%s' to SS: %s:%d\n", path, ssi->ip, ssi->client_port);
-        }
-        else
-        {
-            snprintf(buffer, BUFFER_SIZE, "%s", ERR_FILE_NOT_FOUND);
-            send(client_sockfd, buffer, strlen(buffer), 0);
-            snprintf(log_entry, BUFFER_SIZE, "DELETE request for '%s' failed: File not found.", path);
-            log_message(LOG_FILE, log_entry);
-            printf("DELETE request for '%s' failed: File not found.\n", path);
+        if (ssi && ssi->is_active) {
+            // Connect to the Storage Server and send DELETE command
+            int ss_sockfd = socket(AF_INET, SOCK_STREAM, 0);
+            if (ss_sockfd < 0) {
+                perror("Failed to create socket to Storage Server");
+                close(client_sockfd);
+                return;
+            }
+
+            struct sockaddr_in ss_addr;
+            memset(&ss_addr, 0, sizeof(ss_addr));
+            ss_addr.sin_family = AF_INET;
+            ss_addr.sin_port = htons(ssi->client_port);
+            inet_pton(AF_INET, ssi->ip, &ss_addr.sin_addr);
+
+            if (connect(ss_sockfd, (struct sockaddr *)&ss_addr, sizeof(ss_addr)) < 0) {
+                perror("Failed to connect to Storage Server");
+                close(ss_sockfd);
+                close(client_sockfd);
+                return;
+            }
+
+            snprintf(buffer, BUFFER_SIZE, "DELETE %s", path);
+            send(ss_sockfd, buffer, strlen(buffer), 0);
+
+            // Receive acknowledgment from Storage Server
+            int bytes_received = recv(ss_sockfd, buffer, BUFFER_SIZE - 1, 0);
+            if (bytes_received < 0) {
+                perror("Failed to receive acknowledgment from Storage Server");
+                close(ss_sockfd);
+                close(client_sockfd);
+                return;
+            }
+            buffer[bytes_received] = '\0';
+
+            close(ss_sockfd);
+
+            if (strcmp(buffer, "DELETE_SUCCESS") == 0) {
+                // Remove the path from the path_map
+                hashmap_remove(ns->path_map, path);
+
+                // If the path is a directory, remove all nested paths
+                // Iterate over all buckets and nodes to find and remove nested paths
+                for (int i = 0; i < ns->path_map->num_buckets; i++) {
+                    pthread_mutex_lock(&ns->path_map->locks[i]);
+                    HashNode *node = ns->path_map->buckets[i];
+                    HashNode *prev = NULL;
+                    while (node != NULL) {
+                        if (starts_with(node->key, path)) {
+                            // Remove this node
+                            if (prev == NULL) {
+                                ns->path_map->buckets[i] = node->next;
+                            } else {
+                                prev->next = node->next;
+                            }
+                            // Free memory
+                            free(node->key);
+                            // If you need to free 'value' and 'backup', do it here
+                            StorageServerInfo *temp_value = node->value;
+                            StorageServerInfo *temp_backup = node->backup;
+                            free(node);
+                            // Note: Assuming 'temp_value' and 'temp_backup' are managed elsewhere
+                            node = (prev == NULL) ? ns->path_map->buckets[i] : prev->next;
+                        } else {
+                            prev = node;
+                            node = node->next;
+                        }
+                    }
+                    pthread_mutex_unlock(&ns->path_map->locks[i]);
+                }
+
+                // Update accessible_paths
+                pthread_mutex_lock(&ns->lock);
+                // Remove from accessible_paths
+                for (int i = 0; i < ssi->accessible_paths_count; i++) {
+                    if (strcmp(ssi->accessible_paths[i], path) == 0) {
+                        free(ssi->accessible_paths[i]);
+                        // Shift remaining paths
+                        for (int j = i; j < ssi->accessible_paths_count - 1; j++) {
+                            ssi->accessible_paths[j] = ssi->accessible_paths[j + 1];
+                        }
+                        ssi->accessible_paths_count--;
+                        ssi->accessible_paths = realloc(ssi->accessible_paths, ssi->accessible_paths_count * sizeof(char *));
+                        break;
+                    }
+                }
+                pthread_mutex_unlock(&ns->lock);
+
+                snprintf(buffer, BUFFER_SIZE, "DELETE_SUCCESS");
+                send(client_sockfd, buffer, strlen(buffer), 0);
+                snprintf(log_entry, BUFFER_SIZE, "DELETE successful for '%s' on SS: %s:%d", path, ssi->ip, ssi->client_port);
+                log_message(LOG_FILE, log_entry);
+                printf("DELETE successful for '%s' on SS: %s:%d\n", path, ssi->ip, ssi->client_port);
+            } else {
+                // Forward the error to the client
+                send(client_sockfd, buffer, strlen(buffer), 0);
+                snprintf(log_entry, BUFFER_SIZE, "DELETE failed on Storage Server: %s", buffer);
+                log_message(LOG_FILE, log_entry);
+                printf("DELETE failed on Storage Server: %s\n", buffer);
+            }
         }
     }
     else if (strcmp(command, "STREAM") == 0)
@@ -576,7 +704,8 @@ void handle_client_request(NamingServer *ns, int client_sockfd)
     else if (strcmp(command, "CREATE") == 0) {
         char path[BUFFER_SIZE];
         char name[BUFFER_SIZE];
-        sscanf(buffer, "%*s %s %s", path, name); // Extract path and name
+        int is_directory;
+        sscanf(buffer, "%*s %s %s %d", path, name, &is_directory); // Extract path, name, and is_directory flag
 
         // Check if the full path already exists
         char full_path[BUFFER_SIZE];
@@ -628,7 +757,7 @@ void handle_client_request(NamingServer *ns, int client_sockfd)
                     return;
                 }
 
-                snprintf(buffer, BUFFER_SIZE, "CREATE %s %s", path, name);
+                snprintf(buffer, BUFFER_SIZE, "CREATE %s %s %d", path, name, is_directory);
                 send(ss_sockfd, buffer, strlen(buffer), 0);
 
                 // Receive acknowledgment from Storage Server
@@ -756,6 +885,25 @@ void handle_client_request(NamingServer *ns, int client_sockfd)
                     printf("COPY failed on Storage Server: %s\n", buffer);
                 }
             }
+        }
+    }
+    else if (strcmp(command, "INFO") == 0) {
+        char path[BUFFER_SIZE];
+        sscanf(buffer, "%*s %s", path); // Extract path
+        StorageServerInfo *ssi = hashmap_search(ns, path);
+        if (ssi && ssi->is_active) {
+            snprintf(buffer, BUFFER_SIZE, "IP: %s Port: %d", ssi->ip, ssi->client_port);
+            send(client_sockfd, buffer, strlen(buffer), 0);
+            snprintf(log_entry, BUFFER_SIZE, "INFO request for '%s' directed to SS: %s:%d", path, ssi->ip, ssi->client_port);
+            log_message(LOG_FILE, log_entry);
+            printf("Directed INFO request for '%s' to SS: %s:%d\n", path, ssi->ip, ssi->client_port);
+        }
+        else {
+            snprintf(buffer, BUFFER_SIZE, "%s", ERR_FILE_NOT_FOUND);
+            send(client_sockfd, buffer, strlen(buffer), 0);
+            snprintf(log_entry, BUFFER_SIZE, "INFO request for '%s' failed: File not found.", path);
+            log_message(LOG_FILE, log_entry);
+            printf("INFO request for '%s' failed: File not found.\n", path);
         }
     }
     else

@@ -281,6 +281,24 @@ Send a COPY_TO command to the destination SS to receive the file/directory from 
 Update the path_map and Accessible Paths:
 Add the destination path to the path_map and update the accessible paths of the destination SS.
 
+
+# delete
+Removing Nested Paths:
+
+After successfully deleting the specified path, the code iterates over all buckets in the path_map to find and remove any keys that start with the deleted path. This ensures that all nested files and directories are also removed from the path_map.
+The starts_with function is used to check if a key starts with the given path.
+Thread Safety:
+
+Locks each bucket's mutex before traversing and modifying it to ensure thread-safe operations.
+Memory Management:
+
+Frees the memory allocated for the keys.
+Important: Similar to hashmap_remove, ensure that if value and backup pointers need to be freed, do so appropriately to avoid memory leaks.
+Updating Accessible Paths:
+
+Removes the deleted path from the accessible_paths of the respective Storage Server.
+
+
 # Add Order of Requests: Flow of Operations for each specification
 
 
@@ -369,3 +387,13 @@ Asynchronous Duplication: Duplication of write commands across replicas is not i
 
 # 3.6 Redundancy [BONUS]
 Unimplemented: SS Recovery: No mechanisms for SS recovery and synchronization of duplicated data upon reconnection.
+
+
+
+
+
+
+
+
+1) Determine if the source and destination paths are on different SSs.
+2) Coordinate between the SSs to transfer the file or directory from the source SS to the destination SS.
