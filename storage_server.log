@@ -1,0 +1,40 @@
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 2 ./tmp/file2.txt,./tmp/StarWars3.wav
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 2
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+DENIED
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+DENIED
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 2 ./tmp/file2.txt,./tmp/StarWars3.wav
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 2
+Accepted client connection from 192.168.1.158:54559
+Received request: STREAM ./tmp/StarWars3.wav
+STREAM successful: ./tmp/StarWars3.wav
+Accepted client connection from 192.168.1.158:54706
+Received request: STREAM ./tmp/StarWars3.wav
+STREAM successful: ./tmp/StarWars3.wav
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 2 2 ./tmp/file2.txt,./tmp/StarWars3.wav
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 2
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 1 1 ./tmp/file1.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Accepted client connection from 192.168.1.158:55410
+Received request: STREAM ./tmp/StarWars3.wav
+STREAM successful: ./tmp/StarWars3.wav

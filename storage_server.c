@@ -118,10 +118,10 @@ void destroy_storage_server(StorageServer *ss)
 }
 
 // Register with Naming Server
-void register_with_naming_server(StorageServer *ss, const char *ip, int nm_port, int client_port)
+void register_with_naming_server(StorageServer *ss, const char *ip, int nm_port, int client_port, int id)
 {
     char buffer[BUFFER_SIZE];
-    snprintf(buffer, BUFFER_SIZE, "REGISTER %s %d %d %s", ip, nm_port, client_port, ss->accessible_paths);
+    snprintf(buffer, BUFFER_SIZE, "REGISTER %s %d %d %d %s", ip, nm_port, client_port, id, ss->accessible_paths);
     if (send(ss->sockfd, buffer, strlen(buffer), 0) < 0)
     {
         error("Failed to send registration details to Naming Server");
@@ -572,8 +572,8 @@ void send_heartbeat_to_naming_server(char *ip, int nm_port, int id)
 }
 
 void *heartbeat_sender(void *arg)
-{   
-    char** args = (char**)arg;
+{
+    char **args = (char **)arg;
     char *ip = args[0];
     int nm_port = atoi(args[1]);
     int id = atoi(args[2]);
@@ -588,20 +588,21 @@ void *heartbeat_sender(void *arg)
 
 int main(int argc, char *argv[])
 {
-    if (argc != 5)
+    if (argc != 6)
     {
-        fprintf(stderr, "Usage: %s <NM_IP> <NM_PORT> <CLIENT_PORT> <ACCESSIBLE_PATHS>\n", argv[0]);
+        fprintf(stderr, "Usage: %s <NM_IP> <NM_PORT> <CLIENT_PORT> <ID> <ACCESSIBLE_PATHS>\n", argv[0]);
         exit(1);
     }
 
     char *ip = argv[1];
     int nm_port = atoi(argv[2]);
     int client_port = atoi(argv[3]);
-    const char *accessible_paths = argv[4];
+    int id = atoi(argv[4]);
+    const char *accessible_paths = argv[5];
 
     StorageServer *ss = create_storage_server(ip, nm_port, client_port, accessible_paths);
     char *ip_address = get_ip_address();
-    register_with_naming_server(ss, ip_address, nm_port, client_port);
+    register_with_naming_server(ss, ip_address, nm_port, client_port, id);
 
     char *ssi[3] = {ip, argv[2], argv[3]};
 

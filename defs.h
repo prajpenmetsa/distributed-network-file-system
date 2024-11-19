@@ -11,7 +11,7 @@
 #include <ifaddrs.h>
 #include <netdb.h>
 #include <net/if.h>
-#include <sys/ioctl.h>
+// #include <sys/ioctl.h>
 #include <fcntl.h>
 #include <ctype.h>
 #include <time.h>

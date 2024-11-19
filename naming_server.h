@@ -11,9 +11,12 @@ typedef struct {
     int id;
     char ip[INET_ADDRSTRLEN];
     int nm_port;
+
     char** accessible_paths;
     int accessible_paths_count;
+
     int client_port;
+    
     int is_active;
     time_t last_heartbeat;
 } StorageServerInfo;
@@ -50,8 +53,6 @@ typedef struct {
     pthread_mutex_t lock; // Protects storage_servers array
 
     HashMap *path_map;
-    char** accessible_paths;
-    int accessible_paths_count;
 
     LRUNode *cache;
     int cache_size;
@@ -72,7 +73,7 @@ void destroy_hashmap(HashMap *map);
 void log_message(const char *filename, const char *message);
 NamingServer* create_naming_server(int port);
 void destroy_naming_server(NamingServer *ns);
-void register_storage_server(NamingServer *ns, const char *ip, int nm_port, int client_port, const char *accessible_paths, int id);
+int register_storage_server(NamingServer *ns, const char *ip, int nm_port, int client_port, const char *accessible_paths, int id);
 void handle_client_request(NamingServer *ns, int client_sockfd);
 void* client_handler(void *arg);
 void start_naming_server(NamingServer *ns);
