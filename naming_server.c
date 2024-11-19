@@ -573,11 +573,190 @@ void handle_client_request(NamingServer *ns, int client_sockfd)
         log_message(LOG_FILE, log_entry);
         printf("Directed GET request to Client\n");
     }
-    else if (strcmp(command, "CREATE") == 0)
-    {
+    else if (strcmp(command, "CREATE") == 0) {
+        char path[BUFFER_SIZE];
+        char name[BUFFER_SIZE];
+        sscanf(buffer, "%*s %s %s", path, name); // Extract path and name
+
+        // Check if the full path already exists
+        char full_path[BUFFER_SIZE];
+        snprintf(full_path, BUFFER_SIZE, "%s/%s", path, name);
+        StorageServerInfo *ssi = hashmap_search(ns, full_path);
+        if (ssi != NULL) {
+            snprintf(buffer, BUFFER_SIZE, "ERR_PATH_ALREADY_EXISTS");
+            send(client_sockfd, buffer, strlen(buffer), 0);
+            snprintf(log_entry, BUFFER_SIZE, "CREATE request for '%s' failed: Path already exists.", full_path);
+            log_message(LOG_FILE, log_entry);
+            printf("CREATE request for '%s' failed: Path already exists.\n", full_path);
+        } else {
+            // Select a Storage Server (e.g., first available active server)
+            pthread_mutex_lock(&ns->lock);
+            StorageServerInfo *target_ssi = NULL;
+            for (int i = 0; i < MAX_STORAGE_SERVERS; i++) {
+                if (ns->storage_servers[i].id != -1 && ns->storage_servers[i].is_active) {
+                    target_ssi = &ns->storage_servers[i];
+                    break;
+                }
+            }
+            pthread_mutex_unlock(&ns->lock);
+
+            if (target_ssi == NULL) {
+                snprintf(buffer, BUFFER_SIZE, "ERR_NO_ACTIVE_STORAGE_SERVER");
+                send(client_sockfd, buffer, strlen(buffer), 0);
+                snprintf(log_entry, BUFFER_SIZE, "CREATE request failed: No active Storage Server available.");
+                log_message(LOG_FILE, log_entry);
+                printf("CREATE request failed: No active Storage Server available.\n");
+            } else {
+                // Connect to the Storage Server and send CREATE command
+                int ss_sockfd = socket(AF_INET, SOCK_STREAM, 0);
+                if (ss_sockfd < 0) {
+                    perror("Failed to create socket to Storage Server");
+                    close(client_sockfd);
+                    return;
+                }
+
+                struct sockaddr_in ss_addr;
+                memset(&ss_addr, 0, sizeof(ss_addr));
+                ss_addr.sin_family = AF_INET;
+                ss_addr.sin_port = htons(target_ssi->client_port);
+                inet_pton(AF_INET, target_ssi->ip, &ss_addr.sin_addr);
+
+                if (connect(ss_sockfd, (struct sockaddr *)&ss_addr, sizeof(ss_addr)) < 0) {
+                    perror("Failed to connect to Storage Server");
+                    close(ss_sockfd);
+                    close(client_sockfd);
+                    return;
+                }
+
+                snprintf(buffer, BUFFER_SIZE, "CREATE %s %s", path, name);
+                send(ss_sockfd, buffer, strlen(buffer), 0);
+
+                // Receive acknowledgment from Storage Server
+                int bytes_received = recv(ss_sockfd, buffer, BUFFER_SIZE - 1, 0);
+                if (bytes_received < 0) {
+                    perror("Failed to receive acknowledgment from Storage Server");
+                    close(ss_sockfd);
+                    close(client_sockfd);
+                    return;
+                }
+                buffer[bytes_received] = '\0';
+
+                close(ss_sockfd);
+
+                if (strcmp(buffer, "CREATE_SUCCESS") == 0) {
+                    // Update the path_map with the new path
+                    hashmap_insert(ns->path_map, full_path, target_ssi);
+
+                    // Optionally, update the accessible_paths of the Storage Server
+                    pthread_mutex_lock(&ns->lock);
+                    target_ssi->accessible_paths_count++;
+                    target_ssi->accessible_paths = realloc(target_ssi->accessible_paths, target_ssi->accessible_paths_count * sizeof(char *));
+                    target_ssi->accessible_paths[target_ssi->accessible_paths_count - 1] = strdup(full_path);
+                    pthread_mutex_unlock(&ns->lock);
+
+                    snprintf(buffer, BUFFER_SIZE, "CREATE_SUCCESS");
+                    send(client_sockfd, buffer, strlen(buffer), 0);
+                    snprintf(log_entry, BUFFER_SIZE, "CREATE successful: '%s' on SS: %s:%d", full_path, target_ssi->ip, target_ssi->client_port);
+                    log_message(LOG_FILE, log_entry);
+                    printf("CREATE successful: '%s' on SS: %s:%d\n", full_path, target_ssi->ip, target_ssi->client_port);
+                } else {
+                    // Forward the error to the client
+                    send(client_sockfd, buffer, strlen(buffer), 0);
+                    snprintf(log_entry, BUFFER_SIZE, "CREATE failed on Storage Server: %s", buffer);
+                    log_message(LOG_FILE, log_entry);
+                    printf("CREATE failed on Storage Server: %s\n", buffer);
+                }
+            }
+        }
     }
-    else if (strcmp(command, "COPY") == 0)
-    {
+    else if (strcmp(command, "COPY") == 0) {
+        char source[BUFFER_SIZE];
+        char destination[BUFFER_SIZE];
+        sscanf(buffer, "%*s %s %s", source, destination); // Extract source and destination paths
+
+        // Check if source exists
+        StorageServerInfo *source_ssi = hashmap_search(ns, source);
+        if (source_ssi == NULL || !source_ssi->is_active) {
+            snprintf(buffer, BUFFER_SIZE, "ERR_SOURCE_NOT_FOUND");
+            send(client_sockfd, buffer, strlen(buffer), 0);
+            snprintf(log_entry, BUFFER_SIZE, "COPY request failed: Source not found - %s", source);
+            log_message(LOG_FILE, log_entry);
+            printf("COPY request failed: Source not found - %s\n", source);
+        } else {
+            // Check if destination already exists
+            StorageServerInfo *dest_ssi = hashmap_search(ns, destination);
+            if (dest_ssi != NULL) {
+                snprintf(buffer, BUFFER_SIZE, "ERR_DESTINATION_ALREADY_EXISTS");
+                send(client_sockfd, buffer, strlen(buffer), 0);
+                snprintf(log_entry, BUFFER_SIZE, "COPY request failed: Destination already exists - %s", destination);
+                log_message(LOG_FILE, log_entry);
+                printf("COPY request failed: Destination already exists - %s\n", destination);
+            } else {
+                // Decide where to place the destination
+                StorageServerInfo *target_ssi = source_ssi; // For simplicity, copy to the same SS
+                // Alternatively, you can select a different SS
+
+                // Connect to the Storage Server and send COPY command
+                int ss_sockfd = socket(AF_INET, SOCK_STREAM, 0);
+                if (ss_sockfd < 0) {
+                    perror("Failed to create socket to Storage Server");
+                    close(client_sockfd);
+                    return;
+                }
+
+                struct sockaddr_in ss_addr;
+                memset(&ss_addr, 0, sizeof(ss_addr));
+                ss_addr.sin_family = AF_INET;
+                ss_addr.sin_port = htons(target_ssi->client_port);
+                inet_pton(AF_INET, target_ssi->ip, &ss_addr.sin_addr);
+
+                if (connect(ss_sockfd, (struct sockaddr *)&ss_addr, sizeof(ss_addr)) < 0) {
+                    perror("Failed to connect to Storage Server");
+                    close(ss_sockfd);
+                    close(client_sockfd);
+                    return;
+                }
+
+                snprintf(buffer, BUFFER_SIZE, "COPY %s %s", source, destination);
+                send(ss_sockfd, buffer, strlen(buffer), 0);
+
+                // Receive acknowledgment from Storage Server
+                int bytes_received = recv(ss_sockfd, buffer, BUFFER_SIZE - 1, 0);
+                if (bytes_received < 0) {
+                    perror("Failed to receive acknowledgment from Storage Server");
+                    close(ss_sockfd);
+                    close(client_sockfd);
+                    return;
+                }
+                buffer[bytes_received] = '\0';
+
+                close(ss_sockfd);
+
+                if (strcmp(buffer, "COPY_SUCCESS") == 0) {
+                    // Update the path_map with the new destination path
+                    hashmap_insert(ns->path_map, destination, target_ssi);
+
+                    // Update the accessible_paths of the Storage Server
+                    pthread_mutex_lock(&ns->lock);
+                    target_ssi->accessible_paths_count++;
+                    target_ssi->accessible_paths = realloc(target_ssi->accessible_paths, target_ssi->accessible_paths_count * sizeof(char *));
+                    target_ssi->accessible_paths[target_ssi->accessible_paths_count - 1] = strdup(destination);
+                    pthread_mutex_unlock(&ns->lock);
+
+                    snprintf(buffer, BUFFER_SIZE, "COPY_SUCCESS");
+                    send(client_sockfd, buffer, strlen(buffer), 0);
+                    snprintf(log_entry, BUFFER_SIZE, "COPY successful: '%s' to '%s' on SS: %s:%d", source, destination, target_ssi->ip, target_ssi->client_port);
+                    log_message(LOG_FILE, log_entry);
+                    printf("COPY successful: '%s' to '%s' on SS: %s:%d\n", source, destination, target_ssi->ip, target_ssi->client_port);
+                } else {
+                    // Forward the error to the client
+                    send(client_sockfd, buffer, strlen(buffer), 0);
+                    snprintf(log_entry, BUFFER_SIZE, "COPY failed on Storage Server: %s", buffer);
+                    log_message(LOG_FILE, log_entry);
+                    printf("COPY failed on Storage Server: %s\n", buffer);
+                }
+            }
+        }
     }
     else
     {

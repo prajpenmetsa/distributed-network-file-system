@@ -231,8 +231,55 @@ The **Get All Paths** functionality allows clients to retrieve a list of all acc
    - The client will display the list of accessible paths.
 
 
+# Create
+
+Client Request Handling:
+The client sends a CREATE command with the specified path and name.
+Naming Server Actions:
+Checks if the full path already exists in the path_map.
+Selects an appropriate storage server to handle the creation.
+Sends the CREATE command to the storage server.
+Updates the path_map and accessible paths upon successful creation.
+Storage Server Actions:
+Creates the empty file at the specified location.
+Sends an acknowledgment back to the naming server.
+Acknowledgments:
+The naming server sends an acknowledgment back to the client upon successful creation.
+Dynamic Updates:
+The naming server dynamically adds the new path to the path_map and the storage server's accessible paths.
+Error Handling:
+Appropriate error messages are sent if the path already exists or creation fails.
 
 
+# COPY
+Client Request Handling:
+The client sends a COPY command with the source and destination paths.
+Naming Server Actions:
+Checks if the source exists and the destination is valid.
+Decides where to perform the copy operation.
+Sends the COPY command to the appropriate storage server.
+Updates the path_map and accessible paths upon successful copying.
+Storage Server Actions:
+Performs the file copy operation locally.
+Sends an acknowledgment back to the naming server.
+Acknowledgments:
+The naming server sends an acknowledgment back to the client upon successful copying.
+Dynamic Updates:
+The naming server dynamically adds the new destination path to the path_map and the storage server's accessible paths.
+Error Handling:
+Appropriate error messages are sent if the source is not found or the destination already exists.
+
+B. Naming Server Handles Copying Between Different Storage Servers
+To handle copying between different SSs, the naming_server.c needs to be updated to:
+
+Determine if the Source and Destination Are on Different SSs:
+Use the path_map to find the StorageServerInfo for both source and destination paths.
+Coordinate the Copy Operation Between SSs:
+If the source and destination are on different SSs:
+Send a COPY_FROM command to the source SS to send the file/directory to the destination SS.
+Send a COPY_TO command to the destination SS to receive the file/directory from the source SS.
+Update the path_map and Accessible Paths:
+Add the destination path to the path_map and update the accessible paths of the destination SS.
 
 # Add Order of Requests: Flow of Operations for each specification
 

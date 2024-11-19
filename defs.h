@@ -11,10 +11,12 @@
 #include <ifaddrs.h>
 #include <netdb.h>
 #include <net/if.h>
-// #include <sys/ioctl.h>
+#include <sys/ioctl.h>
 #include <fcntl.h>
 #include <ctype.h>
 #include <time.h>
+#include <dirent.h>
+#include <sys/stat.h>
 
 #define ERR_FILE_NOT_FOUND "ERR_FILE_NOT_FOUND"
 #define ERR_WRITE_FAILED "ERR_WRITE_FAILED"
@@ -29,6 +31,9 @@
 #define ACK_WRITE_REQUEST_RECEIVED "ACK_WRITE_REQUEST_RECEIVED"
 #define ERR_FILE_NOT_FOUND "ERR_FILE_NOT_FOUND"
 #define REGISTER_SUCCESS "REGISTER_SUCCESS"
+#define ERR_CREATE_FAILED "ERR_CREATE_FAILED"
+#define ERR_COPY_FAILED "ERR_COPY_FAILED"
+#define ERR_UNSUPPORTED_FILE_TYPE "ERR_UNSUPPORTED_FILE_TYPE"
 
 #define BUFFER_SIZE 1024
 #define HEARTBEAT_INTERVAL 5

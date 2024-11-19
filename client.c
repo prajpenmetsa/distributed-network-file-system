@@ -352,6 +352,60 @@ void get_all_paths(const char *nm_ip, int nm_port, char* path){
     destroy_client(nm_client);
 }
 
+void create_file_or_directory(const char *nm_ip, int nm_port, const char *path, const char *name) {
+    // Connect to Naming Server
+    Client *nm_client = create_client(nm_ip, nm_port);
+    char request[BUFFER_SIZE];
+    snprintf(request, BUFFER_SIZE, "CREATE %s %s", path, name);
+    send_request(nm_client, request);
+
+    // Receive acknowledgment
+    char buffer[BUFFER_SIZE];
+    int bytes_received = recv(nm_client->sockfd, buffer, BUFFER_SIZE - 1, 0);
+    if (bytes_received < 0) {
+        error("Failed to receive response from Naming Server");
+    }
+    buffer[bytes_received] = '\0';
+
+    // Check for error
+    if (strcmp(buffer, "CREATE_SUCCESS") == 0) {
+        printf("File/Directory created successfully.\n");
+    } else if (strncmp(buffer, "ERR_", 4) == 0) {
+        printf("Naming Server Error: %s\n", buffer);
+    } else {
+        printf("Unexpected response from Naming Server: %s\n", buffer);
+    }
+
+    destroy_client(nm_client);
+}
+
+void copy_file_or_directory(const char *nm_ip, int nm_port, const char *source, const char *destination) {
+    // Connect to Naming Server
+    Client *nm_client = create_client(nm_ip, nm_port);
+    char request[BUFFER_SIZE];
+    snprintf(request, BUFFER_SIZE, "COPY %s %s", source, destination);
+    send_request(nm_client, request);
+
+    // Receive acknowledgment
+    char buffer[BUFFER_SIZE];
+    int bytes_received = recv(nm_client->sockfd, buffer, BUFFER_SIZE - 1, 0);
+    if (bytes_received < 0) {
+        error("Failed to receive response from Naming Server");
+    }
+    buffer[bytes_received] = '\0';
+
+    // Check for error
+    if (strcmp(buffer, "COPY_SUCCESS") == 0) {
+        printf("File/Directory copied successfully.\n");
+    } else if (strncmp(buffer, "ERR_", 4) == 0) {
+        printf("Naming Server Error: %s\n", buffer);
+    } else {
+        printf("Unexpected response from Naming Server: %s\n", buffer);
+    }
+
+    destroy_client(nm_client);
+}
+
 
 int main(int argc, char *argv[]) {
     if (argc != 3) {
@@ -371,11 +425,13 @@ int main(int argc, char *argv[]) {
     printf("3. Delete File\n");
     printf("4. Stream Audio File\n");
     printf("5. Get All Paths\n");
-    printf("6. Exit\n");
+    printf("6. Create File/Directory\n");
+    printf("7. Copy File/Directory\n");
+    printf("8. Exit\n");
 
     int choice;
     while (1) {
-        printf("\nEnter your choice (1-6): ");
+        printf("\nEnter your choice (1-8): ");
         if (scanf("%d", &choice) != 1) {
             printf("Invalid input. Please enter a number between 1 and 5.\n");
             // Clear the input buffer
@@ -432,13 +488,38 @@ int main(int argc, char *argv[]) {
             get_all_paths(nm_ip,nm_port, path);
         }
         else if (choice == 6) {
+            char path[BUFFER_SIZE];
+            char name[BUFFER_SIZE];
+            printf("Enter path where to create: ");
+            fgets(path, BUFFER_SIZE, stdin);
+            path[strcspn(path, "\n")] = '\0'; // Remove newline
+
+            printf("Enter name of file/directory to create: ");
+            fgets(name, BUFFER_SIZE, stdin);
+            name[strcspn(name, "\n")] = '\0'; // Remove newline
+
+            create_file_or_directory(nm_ip, nm_port, path, name);
+            }
+        else if (choice == 7) {
+            char source[BUFFER_SIZE];
+            char destination[BUFFER_SIZE];
+            printf("Enter source path to copy from: ");
+            fgets(source, BUFFER_SIZE, stdin);
+            source[strcspn(source, "\n")] = '\0'; // Remove newline
+
+            printf("Enter destination path to copy to: ");
+            fgets(destination, BUFFER_SIZE, stdin);
+            destination[strcspn(destination, "\n")] = '\0'; // Remove newline
+
+            copy_file_or_directory(nm_ip, nm_port, source, destination);
+        }
+        else if (choice == 8) {
             printf("Exiting client.\n");
             break;
         }
         else {
-            printf("Invalid choice. Please select between 1-6.\n");
-        }
-    }
-
+            printf("Invalid choice. Please select between 1-8.\n");
+        } 
+    }  
     return 0;
 }

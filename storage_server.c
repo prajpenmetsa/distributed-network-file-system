@@ -144,6 +144,66 @@ void register_with_naming_server(StorageServer *ss, const char *ip, int nm_port,
     printf("Received acknowledgment from Naming Server: %s\n", buffer);
 }
 
+// Function to copy files
+int copy_file(const char *source, const char *destination) {
+    FILE *src_file = fopen(source, "rb");
+    FILE *dest_file = fopen(destination, "wb");
+
+    if (src_file == NULL || dest_file == NULL) {
+        return -1;
+    } else {
+        size_t bytes;
+        char copy_buffer[BUFFER_SIZE];
+        while ((bytes = fread(copy_buffer, 1, BUFFER_SIZE, src_file)) > 0) {
+            fwrite(copy_buffer, 1, bytes, dest_file);
+        }
+        fclose(src_file);
+        fclose(dest_file);
+        return 0;
+    }
+}
+
+// Recursive function to copy directories
+int copy_directory(const char *source, const char *destination) {
+    DIR *dir = opendir(source);
+    if (dir == NULL) {
+        return -1;
+    }
+
+    // Create destination directory
+    mkdir(destination, 0755);
+
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != NULL) {
+        // Skip "." and ".."
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+
+        char src_path[BUFFER_SIZE];
+        char dest_path[BUFFER_SIZE];
+
+        snprintf(src_path, BUFFER_SIZE, "%s/%s", source, entry->d_name);
+        snprintf(dest_path, BUFFER_SIZE, "%s/%s", destination, entry->d_name);
+
+        struct stat entry_stat;
+        if (stat(src_path, &entry_stat) == -1) {
+            continue;
+        }
+
+        if (S_ISDIR(entry_stat.st_mode)) {
+            // Recursively copy subdirectory
+            copy_directory(src_path, dest_path);
+        } else {
+            // Copy file
+            copy_file(src_path, dest_path);
+        }
+    }
+
+    closedir(dir);
+    return 0;
+}
+
 // Handle Client Request
 void handle_client_request(StorageServer *ss, int client_sockfd)
 {
@@ -368,26 +428,114 @@ void handle_client_request(StorageServer *ss, int client_sockfd)
         }
     }
     else if (strcmp(command, "GET") == 0)
-    {
-        // Replace commas with newlines in accessible_paths
-        char paths[BUFFER_SIZE] = "";
-        strncpy(paths, ss->accessible_paths, BUFFER_SIZE - 1);
-        paths[BUFFER_SIZE - 1] = '\0'; // Ensure null-termination
-
-        // Replace commas with newlines
-        for (int i = 0; i < strlen(paths); i++)
         {
-            if (paths[i] == ',')
+            // Replace commas with newlines in accessible_paths
+            char paths[BUFFER_SIZE] = "";
+            strncpy(paths, ss->accessible_paths, BUFFER_SIZE - 1);
+            paths[BUFFER_SIZE - 1] = '\0'; // Ensure null-termination
+
+            // Replace commas with newlines
+            for (int i = 0; i < strlen(paths); i++)
             {
-                paths[i] = '\n';
+                if (paths[i] == ',')
+                {
+                    paths[i] = '\n';
+                }
+            }
+
+            // Send the formatted paths to the client
+            send(client_sockfd, paths, strlen(paths), 0);
+            snprintf(log_entry, BUFFER_SIZE, "GET request directed to Client");
+            log_message(LOG_FILE, log_entry);
+            printf("Directed GET request to Client\n");
+        }
+    else if (strcmp(command, "CREATE") == 0) {
+        char path[BUFFER_SIZE];
+        char name[BUFFER_SIZE];
+        sscanf(buffer, "%*s %s %s", path, name); // Extract path and name
+
+        // Construct full path
+        char full_path[BUFFER_SIZE];
+        snprintf(full_path, BUFFER_SIZE, "%s/%s", path, name);
+
+        // Check if the path exists
+        if (access(full_path, F_OK) == 0) {
+            snprintf(buffer, BUFFER_SIZE, "ERR_PATH_ALREADY_EXISTS");
+            send(client_sockfd, buffer, strlen(buffer), 0);
+            snprintf(log_entry, BUFFER_SIZE, "CREATE failed: Path already exists - %s", full_path);
+            log_message(LOG_FILE, log_entry);
+            printf("CREATE failed: Path already exists - %s\n", full_path);
+        } else {
+            // Create an empty file
+            FILE *file = fopen(full_path, "w");
+            if (file == NULL) {
+                snprintf(buffer, BUFFER_SIZE, "%s", ERR_CREATE_FAILED);
+                send(client_sockfd, buffer, strlen(buffer), 0);
+                snprintf(log_entry, BUFFER_SIZE, "CREATE failed: Unable to create file - %s", full_path);
+                log_message(LOG_FILE, log_entry);
+                printf("CREATE failed: Unable to create file - %s\n", full_path);
+            } else {
+                fclose(file);
+                snprintf(buffer, BUFFER_SIZE, "CREATE_SUCCESS");
+                send(client_sockfd, buffer, strlen(buffer), 0);
+                snprintf(log_entry, BUFFER_SIZE, "CREATE successful: %s", full_path);
+                log_message(LOG_FILE, log_entry);
+                printf("CREATE successful: %s\n", full_path);
             }
         }
+    }
+    else if (strcmp(command, "COPY") == 0) {
+        char source[BUFFER_SIZE];
+        char destination[BUFFER_SIZE];
+        sscanf(buffer, "%*s %s %s", source, destination); // Extract source and destination paths
 
-        // Send the formatted paths to the client
-        send(client_sockfd, paths, strlen(paths), 0);
-        snprintf(log_entry, BUFFER_SIZE, "GET request directed to Client");
-        log_message(LOG_FILE, log_entry);
-        printf("Directed GET request to Client\n");
+        struct stat source_stat;
+        if (stat(source, &source_stat) != 0) {
+            snprintf(buffer, BUFFER_SIZE, "ERR_SOURCE_NOT_FOUND");
+            send(client_sockfd, buffer, strlen(buffer), 0);
+            snprintf(log_entry, BUFFER_SIZE, "COPY failed: Source not found - %s", source);
+            log_message(LOG_FILE, log_entry);
+            printf("COPY failed: Source not found - %s\n", source);
+        } else {
+            // Check if destination already exists
+            if (access(destination, F_OK) == 0) {
+                snprintf(buffer, BUFFER_SIZE, "ERR_DESTINATION_ALREADY_EXISTS");
+                send(client_sockfd, buffer, strlen(buffer), 0);
+                snprintf(log_entry, BUFFER_SIZE, "COPY failed: Destination already exists - %s", destination);
+                log_message(LOG_FILE, log_entry);
+                printf("COPY failed: Destination already exists - %s\n", destination);
+            } else {
+                int copy_result = -1;
+                if (S_ISDIR(source_stat.st_mode)) {
+                    // Source is a directory
+                    copy_result = copy_directory(source, destination);
+                } else if (S_ISREG(source_stat.st_mode)) {
+                    // Source is a regular file
+                    copy_result = copy_file(source, destination);
+                } else {
+                    // Unsupported file type
+                    snprintf(buffer, BUFFER_SIZE, "ERR_UNSUPPORTED_FILE_TYPE");
+                    send(client_sockfd, buffer, strlen(buffer), 0);
+                    snprintf(log_entry, BUFFER_SIZE, "COPY failed: Unsupported file type - %s", source);
+                    log_message(LOG_FILE, log_entry);
+                    printf("COPY failed: Unsupported file type - %s\n", source);
+                }
+
+                if (copy_result == 0) {
+                    snprintf(buffer, BUFFER_SIZE, "COPY_SUCCESS");
+                    send(client_sockfd, buffer, strlen(buffer), 0);
+                    snprintf(log_entry, BUFFER_SIZE, "COPY successful: %s to %s", source, destination);
+                    log_message(LOG_FILE, log_entry);
+                    printf("COPY successful: %s to %s\n", source, destination);
+                } else {
+                    snprintf(buffer, BUFFER_SIZE, "%s", ERR_COPY_FAILED);
+                    send(client_sockfd, buffer, strlen(buffer), 0);
+                    snprintf(log_entry, BUFFER_SIZE, "COPY failed: Error during copy operation.");
+                    log_message(LOG_FILE, log_entry);
+                    printf("COPY failed: Error during copy operation.\n");
+                }
+            }
+        }
     }
     else
     {
@@ -604,7 +752,7 @@ int main(int argc, char *argv[])
     char *ip_address = get_ip_address();
     register_with_naming_server(ss, ip_address, nm_port, client_port, id);
 
-    char *ssi[3] = {ip, argv[2], argv[3]};
+    char *ssi[3] = {ip, argv[2], argv[4]};
 
     pthread_t heartbeat_thread;
     if (pthread_create(&heartbeat_thread, NULL, heartbeat_sender, (void *)&ssi) != 0)
