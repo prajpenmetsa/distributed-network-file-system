@@ -103,13 +103,81 @@ void hashmap_insert(HashMap *map, const char *key, StorageServerInfo *value) {
 
     pthread_mutex_unlock(&map->locks[index]);
 }
-StorageServerInfo* hashmap_search(HashMap *map, const char *key) {
+
+void insert_cache(NamingServer* nm, const char *key, StorageServerInfo *value) {
+    LRUNode *node = malloc(sizeof(LRUNode));
+    if (node == NULL) {
+        perror("Failed to allocate memory for LRUNode");
+        return;
+    }
+    node->key = strdup(key);
+    node->value = value;
+    node->prev = NULL;
+    node->next = nm->cache;
+    if (nm->cache) {
+        nm->cache->prev = node;
+    }
+    nm->cache = node;
+    nm->cache_size++;
+
+    if(nm->cache_size > MAX_CACHE_SIZE){
+        LRUNode *temp = nm->cache;
+        while(temp->next){
+            temp = temp->next;
+        }
+        temp->prev->next = NULL;
+        free(temp);
+        nm->cache_size--;
+    }
+}
+
+void update_cache(NamingServer* nm, LRUNode *node) {
+    if (node->prev) {
+        node->prev->next = node->next;
+    }
+    if (node->next) {
+        node->next->prev = node->prev;
+    }
+    if (nm->cache == node) {
+        nm->cache = node->next;
+    }
+    node->prev = NULL;
+    node->next = nm->cache;
+    if (nm->cache) {
+        nm->cache->prev = node;
+    }
+    nm->cache = node;
+}
+
+StorageServerInfo* search_cache(NamingServer* nm, const char *key) {
+    LRUNode *node = nm->cache;
+    while (node) {
+        if (strcmp(node->key, key) == 0) {
+            StorageServerInfo* ret = node->value;
+            update_cache(nm,node);
+            return ret;
+        }
+        node = node->next;
+    }
+    return NULL;
+}
+
+
+StorageServerInfo* hashmap_search(NamingServer* nm, const char *key) {
+    StorageServerInfo* cache_node = search_cache(nm,key);
+    if(cache_node){
+        printf("Cache Hit\n");
+        return cache_node;
+    }
+    printf("Cache Miss\n");
+    HashMap *map = nm->path_map;
     unsigned int index = hash_function(key, map->num_buckets);
     pthread_mutex_lock(&map->locks[index]);
 
     HashNode *node = map->buckets[index];
     while (node) {
         if (strcmp(node->key, key) == 0) {
+            insert_cache(nm,key,node->value);
             pthread_mutex_unlock(&map->locks[index]);
             return node->value;
         }
@@ -172,6 +240,8 @@ NamingServer* create_naming_server(int port) {
 
     ns->accessible_paths = NULL;
     ns->accessible_paths_count = 0;
+
+    ns->cache = NULL;
 
     // Initialize log file
     log_message(LOG_FILE, "Naming Server Initialized.");
@@ -275,7 +345,7 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
         
         char path[BUFFER_SIZE];
         sscanf(buffer, "%*s %s", path); // Extract path
-        StorageServerInfo *ssi = hashmap_search(ns->path_map, path);
+        StorageServerInfo *ssi = hashmap_search(ns, path);
         if (ssi) {
             snprintf(buffer, BUFFER_SIZE, "IP: %s Port: %d", ssi->ip, ssi->client_port);
             send(client_sockfd, buffer, strlen(buffer), 0);
@@ -294,7 +364,7 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
         
         char path[BUFFER_SIZE];
         sscanf(buffer, "%*s %s", path); // Extract path
-        StorageServerInfo *ssi = hashmap_search(ns->path_map, path);
+        StorageServerInfo *ssi = hashmap_search(ns, path);
         if (ssi) {
             snprintf(buffer, BUFFER_SIZE, "IP: %s Port: %d", ssi->ip, ssi->client_port);
             send(client_sockfd, buffer, strlen(buffer), 0);
@@ -313,7 +383,7 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
         
         char path[BUFFER_SIZE];
         sscanf(buffer, "%*s %s", path); // Extract path
-        StorageServerInfo *ssi = hashmap_search(ns->path_map, path);
+        StorageServerInfo *ssi = hashmap_search(ns, path);
         if (ssi) {
             snprintf(buffer, BUFFER_SIZE, "IP: %s Port: %d", ssi->ip, ssi->client_port);
             send(client_sockfd, buffer, strlen(buffer), 0);
@@ -332,7 +402,7 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
         
         char path[BUFFER_SIZE];
         sscanf(buffer, "%*s %s", path); // Extract path
-        StorageServerInfo *ssi = hashmap_search(ns->path_map, path);
+        StorageServerInfo *ssi = hashmap_search(ns, path);
         if (ssi) {
             snprintf(buffer, BUFFER_SIZE, "IP: %s Port: %d", ssi->ip, ssi->client_port);
             send(client_sockfd, buffer, strlen(buffer), 0);

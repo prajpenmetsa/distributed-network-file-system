@@ -94,7 +94,7 @@ void receive_response(Client *client) {
         error("Failed to receive response from server");
     }
     buffer[bytes_received] = '\0';
-    printf("Server Response: %s\n", buffer);
+    printf("Server Response: %s to %d\n", buffer,client->sockfd);
 }
 
 // Read File via Naming Server and Storage Server

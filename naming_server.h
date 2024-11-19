@@ -18,6 +18,7 @@
 #define BUFFER_SIZE 1024
 #define MAX_STORAGE_SERVERS 100
 #define HASH_MAP_SIZE 256
+#define MAX_CACHE_SIZE 100
 #define LOG_FILE "naming_server.log"
 
 // Error Codes
@@ -54,6 +55,14 @@ typedef struct {
     pthread_mutex_t *locks; // One mutex per bucket for thread safety
 } HashMap;
 
+// LRU Node for Cache Management
+typedef struct LRUNode {
+    char *key;
+    StorageServerInfo *value;
+    struct LRUNode *prev;
+    struct LRUNode *next;
+} LRUNode; 
+
 // Naming Server Structure
 typedef struct {
     int sockfd;
@@ -61,9 +70,13 @@ typedef struct {
     StorageServerInfo storage_servers[MAX_STORAGE_SERVERS];
     int storage_server_count;
     pthread_mutex_t lock; // Protects storage_servers array
+
     HashMap *path_map;
     char** accessible_paths;
     int accessible_paths_count;
+
+    LRUNode *cache;
+    int cache_size;
 } NamingServer;
 
 // Client Handler Arguments Structure
@@ -76,7 +89,7 @@ void error(const char *msg);
 HashMap* create_hashmap(int num_buckets);
 unsigned int hash_function(const char *key, int num_buckets);
 void hashmap_insert(HashMap *map, const char *key, StorageServerInfo *value);
-StorageServerInfo* hashmap_search(HashMap *map, const char *key);
+StorageServerInfo* hashmap_search(NamingServer* nm, const char *key);
 void destroy_hashmap(HashMap *map);
 void log_message(const char *filename, const char *message);
 NamingServer* create_naming_server(int port);

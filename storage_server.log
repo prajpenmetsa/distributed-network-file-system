@@ -46,3 +46,139 @@ Connected to Naming Server at 192.168.1.158:8080
 Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
 REGISTER_SUCCESS
 Storage Server is listening for clients on port 1
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 2 ./tmp/file2.txt,./tmp/StarWars3.wav
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 2
+Accepted client connection from 192.168.1.158:54314
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Accepted client connection from 192.168.1.158:54322
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 2 ./tmp/file2.txt,./tmp/StarWars3.wav
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 2
+Accepted client connection from 192.168.1.158:54612
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Accepted client connection from 192.168.1.158:54620
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 2 ./tmp/file2.txt,./tmp/StarWars3.wav
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 2
+Accepted client connection from 192.168.1.158:54673
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Accepted client connection from 192.168.1.158:54679
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 2 ./tmp/file2.txt,./tmp/StarWars3.wav
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 2
+Accepted client connection from 192.168.1.158:54797
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Accepted client connection from 192.168.1.158:54914
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 2 ./tmp/file2.txt,./tmp/StarWars3.wav
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 2
+Accepted client connection from 192.168.1.158:55067
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Accepted client connection from 192.168.1.158:55096
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 2 ./tmp/file2.txt,./tmp/StarWars3.wav
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 2
+Accepted client connection from 192.168.1.158:55166
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Accepted client connection from 192.168.1.158:55174
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Accepted client connection from 192.168.1.158:55182
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 2 ./tmp/file2.txt,./tmp/StarWars3.wav
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 2
+Accepted client connection from 192.168.1.158:55290
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Accepted client connection from 192.168.1.158:55315
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Accepted client connection from 192.168.1.158:55325
+Received request: READ ./tmp/file2.txt
+READ successful: ./tmp/file2.txt
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 1
+Connected to Naming Server at 192.168.1.158:8080
+Sent REGISTER to Naming Server: REGISTER 192.168.1.158 8080 2 ./tmp/file2.txt,./tmp/StarWars3.wav
+REGISTER_SUCCESS
+Storage Server is listening for clients on port 2
+Accepted client connection from 192.168.1.158:61677
+Received request: WRITE ./tmp/file2.txt 5 --SYNC
+WRITE successful: ./tmp/file2.txt, Data Length: 5
+Accepted client connection from 192.168.1.158:61706
+Received request: WRITE ./tmp/file2.txt 2 --SYNC
+WRITE successful: ./tmp/file2.txt, Data Length: 2
+Accepted client connection from 192.168.1.158:61775
+Received request: WRITE ./tmp/file2.txt 3 --SYNC
+WRITE successful: ./tmp/file2.txt, Data Length: 3
+Accepted client connection from 192.168.1.158:61840
+Received request: WRITE ./tmp/file2.txt 2 --SYNC
+WRITE successful: ./tmp/file2.txt, Data Length: 2
+Accepted client connection from 192.168.1.158:61851
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Accepted client connection from 192.168.1.158:61859
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt
+Accepted client connection from 192.168.1.158:61947
+Received request: STREAM ./tmp/StarWars3.wav
+STREAM successful: ./tmp/StarWars3.wav
+Accepted client connection from 192.168.1.158:62098
+Received request: READ ./tmp/file1.txt
+READ successful: ./tmp/file1.txt

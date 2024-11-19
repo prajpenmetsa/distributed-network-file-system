@@ -70,3 +70,156 @@ Registered SS: 192.168.1.158:8080, Client Port: 1, Paths: ./tmp/file1.txt
 Accepted connection from 192.168.1.158:53237
 Received request: GET NONE
 GET request directed to Client
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 192.168.1.158:54291
+Received request: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+Registered SS: 192.168.1.158:8080, Client Port: 1, Paths: ./tmp/file1.txt
+Accepted connection from 192.168.1.158:54296
+Received request: REGISTER 192.168.1.158 8080 2 ./tmp/file2.txt,./tmp/StarWars3.wav
+Registered SS: 192.168.1.158:8080, Client Port: 2, Paths: ./tmp/file2.txt,./tmp/StarWars3.wav
+Accepted connection from 192.168.1.158:54313
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 192.168.1.158:1
+Accepted connection from 192.168.1.158:54321
+Received request: READ ./tmp/file1.txt
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 192.168.1.158:54582
+Received request: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+Registered SS: 192.168.1.158:8080, Client Port: 1, Paths: ./tmp/file1.txt
+Accepted connection from 192.168.1.158:54587
+Received request: REGISTER 192.168.1.158 8080 2 ./tmp/file2.txt,./tmp/StarWars3.wav
+Registered SS: 192.168.1.158:8080, Client Port: 2, Paths: ./tmp/file2.txt,./tmp/StarWars3.wav
+Accepted connection from 192.168.1.158:54611
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 192.168.1.158:1
+Accepted connection from 192.168.1.158:54619
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 192.168.1.158:1
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 192.168.1.158:54660
+Received request: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+Registered SS: 192.168.1.158:8080, Client Port: 1, Paths: ./tmp/file1.txt
+Accepted connection from 192.168.1.158:54663
+Received request: REGISTER 192.168.1.158 8080 2 ./tmp/file2.txt,./tmp/StarWars3.wav
+Registered SS: 192.168.1.158:8080, Client Port: 2, Paths: ./tmp/file2.txt,./tmp/StarWars3.wav
+Accepted connection from 192.168.1.158:54672
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 192.168.1.158:1
+Accepted connection from 192.168.1.158:54678
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 192.168.1.158:1
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 192.168.1.158:54780
+Received request: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+Registered SS: 192.168.1.158:8080, Client Port: 1, Paths: ./tmp/file1.txt
+Accepted connection from 192.168.1.158:54785
+Received request: REGISTER 192.168.1.158 8080 2 ./tmp/file2.txt,./tmp/StarWars3.wav
+Registered SS: 192.168.1.158:8080, Client Port: 2, Paths: ./tmp/file2.txt,./tmp/StarWars3.wav
+Accepted connection from 192.168.1.158:54796
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 192.168.1.158:1
+Accepted connection from 192.168.1.158:54808
+Received request: READ ./tmp/file.txt
+READ request for './tmp/file.txt' failed: File not found.
+Accepted connection from 192.168.1.158:54913
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 192.168.1.158:1
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 192.168.1.158:55054
+Received request: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+Registered SS: 192.168.1.158:8080, Client Port: 1, Paths: ./tmp/file1.txt
+Accepted connection from 192.168.1.158:55059
+Received request: REGISTER 192.168.1.158 8080 2 ./tmp/file2.txt,./tmp/StarWars3.wav
+Registered SS: 192.168.1.158:8080, Client Port: 2, Paths: ./tmp/file2.txt,./tmp/StarWars3.wav
+Accepted connection from 192.168.1.158:55066
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 192.168.1.158:1
+Accepted connection from 192.168.1.158:55095
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 192.168.1.158:1
+Accepted connection from 192.168.1.158:55113
+Received request: WRITE ./tmp/file2.txt 2 --SYNC
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 192.168.1.158:55154
+Received request: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+Registered SS: 192.168.1.158:8080, Client Port: 1, Paths: ./tmp/file1.txt
+Accepted connection from 192.168.1.158:55158
+Received request: REGISTER 192.168.1.158 8080 2 ./tmp/file2.txt,./tmp/StarWars3.wav
+Registered SS: 192.168.1.158:8080, Client Port: 2, Paths: ./tmp/file2.txt,./tmp/StarWars3.wav
+Accepted connection from 192.168.1.158:55165
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 192.168.1.158:1
+Accepted connection from 192.168.1.158:55173
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 192.168.1.158:1
+Accepted connection from 192.168.1.158:55181
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 192.168.1.158:1
+Accepted connection from 192.168.1.158:55194
+Received request: GET NONE
+GET request directed to Client
+Accepted connection from 192.168.1.158:55231
+Received request: STREAM ./tmp/StarWars3.wav
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 192.168.1.158:55271
+Received request: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+Registered SS: 192.168.1.158:8080, Client Port: 1, Paths: ./tmp/file1.txt
+Accepted connection from 192.168.1.158:55276
+Received request: REGISTER 192.168.1.158 8080 2 ./tmp/file2.txt,./tmp/StarWars3.wav
+Registered SS: 192.168.1.158:8080, Client Port: 2, Paths: ./tmp/file2.txt,./tmp/StarWars3.wav
+Accepted connection from 192.168.1.158:55281
+Received request: READ ./tmp/dile1.txt
+READ request for './tmp/dile1.txt' failed: File not found.
+Accepted connection from 192.168.1.158:55289
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 192.168.1.158:1
+Accepted connection from 192.168.1.158:55314
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 192.168.1.158:1
+Accepted connection from 192.168.1.158:55324
+Received request: READ ./tmp/file2.txt
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 192.168.1.158:61662
+Received request: REGISTER 192.168.1.158 8080 1 ./tmp/file1.txt
+Registered SS: 192.168.1.158:8080, Client Port: 1, Paths: ./tmp/file1.txt
+Accepted connection from 192.168.1.158:61667
+Received request: REGISTER 192.168.1.158 8080 2 ./tmp/file2.txt,./tmp/StarWars3.wav
+Registered SS: 192.168.1.158:8080, Client Port: 2, Paths: ./tmp/file2.txt,./tmp/StarWars3.wav
+Accepted connection from 192.168.1.158:61676
+Received request: WRITE ./tmp/file2.txt 5 --SYNC
+WRITE request for './tmp/file2.txt' directed to SS: 192.168.1.158:2
+Accepted connection from 192.168.1.158:61705
+Received request: WRITE ./tmp/file2.txt 2 --SYNC
+WRITE request for './tmp/file2.txt' directed to SS: 192.168.1.158:2
+Accepted connection from 192.168.1.158:61774
+Received request: WRITE ./tmp/file2.txt 3 --SYNC
+WRITE request for './tmp/file2.txt' directed to SS: 192.168.1.158:2
+Accepted connection from 192.168.1.158:61839
+Received request: WRITE ./tmp/file2.txt 2 --SYNC
+WRITE request for './tmp/file2.txt' directed to SS: 192.168.1.158:2
+Accepted connection from 192.168.1.158:61850
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 192.168.1.158:1
+Accepted connection from 192.168.1.158:61858
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 192.168.1.158:1
+Accepted connection from 192.168.1.158:61946
+Received request: STREAM ./tmp/StarWars3.wav
+STREAM request for './tmp/StarWars3.wav' directed to SS: 192.168.1.158:2
+Accepted connection from 192.168.1.158:61962
+Received request: GET NONE
+GET request directed to Client
+Accepted connection from 192.168.1.158:62072
+Received request: GET ./tmp/file1.txt
+GET request directed to Client
+Accepted connection from 192.168.1.158:62097
+Received request: READ ./tmp/file1.txt
+READ request for './tmp/file1.txt' directed to SS: 192.168.1.158:1
