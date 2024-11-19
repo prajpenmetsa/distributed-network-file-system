@@ -37,7 +37,7 @@ void read_file(const char *nm_ip, int nm_port, const char *path);
 void write_file(const char *nm_ip, int nm_port, const char *path, const char *data, int is_sync);
 void delete_file(const char *nm_ip, int nm_port, const char *path);
 void stream_audio(const char *nm_ip, int nm_port, const char *path);
-void get_all_paths(const char *nm_ip, int nm_port);
+void get_all_paths(const char *nm_ip, int nm_port, char* path);
 
 // Error Handling Function
 void error(const char *msg) {
@@ -329,10 +329,13 @@ void stream_audio(const char *nm_ip, int nm_port, const char *path) {
 }
 
 // Get All Paths from Naming Server
-void get_all_paths(const char *nm_ip, int nm_port){
+void get_all_paths(const char *nm_ip, int nm_port, char* path){
     Client *nm_client = create_client(nm_ip, nm_port);
+    if(path[0] == '\0'){
+        path = "NONE";
+    }
     char request[BUFFER_SIZE];
-    snprintf(request, BUFFER_SIZE, "GET");
+    snprintf(request, BUFFER_SIZE, "GET %s",path);
     send_request(nm_client, request);
 
     char buffer[BUFFER_SIZE];
@@ -345,7 +348,6 @@ void get_all_paths(const char *nm_ip, int nm_port){
             break; // Assume end of message
         }
     }
-    printf("\n");
 
     destroy_client(nm_client);
 }
@@ -423,7 +425,11 @@ int main(int argc, char *argv[]) {
             stream_audio(nm_ip, nm_port, path);
         }
         else if (choice == 5){
-            get_all_paths(nm_ip,nm_port);
+            char path[BUFFER_SIZE];
+            printf("Enter file tree root to send (Enter if done): ");
+            fgets(path, BUFFER_SIZE, stdin);
+            path[strcspn(path, "\n")] = '\0'; // Remove newline
+            get_all_paths(nm_ip,nm_port, path);
         }
         else if (choice == 6) {
             printf("Exiting client.\n");

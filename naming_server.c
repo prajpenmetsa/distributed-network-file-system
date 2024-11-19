@@ -265,7 +265,7 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
         int nm_port, client_port, id;
         char accessible_paths[BUFFER_SIZE];
         sscanf(buffer, "%s %s %d %d %s", command, ip, &nm_port, &client_port, accessible_paths); // change to add id
-        // id = client_port; have to add
+        id = client_port; //have to add
         register_storage_server(ns, ip, nm_port, client_port, accessible_paths,id);
         snprintf(buffer, BUFFER_SIZE, "%s", REGISTER_SUCCESS);
         send(client_sockfd, buffer, strlen(buffer), 0);
@@ -348,12 +348,18 @@ void handle_client_request(NamingServer *ns, int client_sockfd) {
         }
     }
     else if (strcmp(command, "GET") == 0){
-        
+        char path[BUFFER_SIZE];
+        sscanf(buffer, "%*s %s", path); // Extract path
         char paths[BUFFER_SIZE];
         for(int i = 0; i < ns->accessible_paths_count; i++){
+            if(strcmp(path,"NONE") != 0 && strncmp(ns->accessible_paths[i],path,strlen(path)) != 0){
+                printf("Path: %s\n", ns->accessible_paths[i]);
+                continue;
+            }
             strcat(paths, ns->accessible_paths[i]);
             strcat(paths, "\n");
         }
+        strcat(paths, "Done\n");
         paths[strlen(paths)-1] = '\0';
         send(client_sockfd, paths, strlen(paths), 0);
         snprintf(log_entry, BUFFER_SIZE, "GET request directed to Client");
