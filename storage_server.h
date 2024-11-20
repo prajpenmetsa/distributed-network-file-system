@@ -3,12 +3,20 @@
 #define BUFFER_SIZE 1024
 #define LOG_FILE "storage_server.log"
 
+typedef struct BackupServerInfo {
+    int id;
+    char ip[INET_ADDRSTRLEN];
+    int port;
+} BackupServerInfo;
 
 // Storage Server Structure
 typedef struct {
+    int id;
     int sockfd;
     struct sockaddr_in server_addr;
     char accessible_paths[BUFFER_SIZE];
+    BackupServerInfo backup_servers[2];
+    char* root;
 } StorageServer;
 
 // Client Handler Arguments Structure
@@ -23,6 +31,8 @@ typedef struct {
     char *data;
     int data_length;
 } AsyncWriteArgs;
+
+
 
 // Function Prototypes
 void error(const char *msg);

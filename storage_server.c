@@ -141,9 +141,152 @@ void register_with_naming_server(StorageServer *ss, const char *ip, int nm_port,
     }
     buffer[bytes_received] = '\0';
     log_message(LOG_FILE, buffer);
+    sscanf(buffer, "REGISTER_SUCCESS %s", ss->root);
     printf("Received acknowledgment from Naming Server: %s\n", buffer);
 }
 
+void handle_backup_start(StorageServer *ss, const char *ip, int port) {
+    // Function to send backup data to the specified storage server
+
+    // Create a tar.gz archive of the storage directory
+    char tar_file[BUFFER_SIZE];
+    snprintf(tar_file, BUFFER_SIZE, "./backup_%d.tar.gz", ss->id);
+    char command[BUFFER_SIZE];
+    snprintf(command, BUFFER_SIZE, "tar -czf %s -C %s .", tar_file, ss->root);
+    system(command);
+
+    // Read the tar file into memory
+    FILE *file = fopen(tar_file, "rb");
+    if (!file) {
+        perror("Failed to open tar file for backup");
+        return;
+    }
+    fseek(file, 0, SEEK_END);
+    long data_size = ftell(file);
+    rewind(file);
+
+    char *data = malloc(data_size);
+    if (!data) {
+        perror("Failed to allocate memory for backup data");
+        fclose(file);
+        return;
+    }
+    fread(data, 1, data_size, file);
+    fclose(file);
+
+    // Send backup data to the specified storage server
+    int sockfd = socket(AF_INET, SOCK_STREAM, 0);
+    if (sockfd < 0) {
+        perror("Failed to create socket to backup server");
+        free(data);
+        return;
+    }
+
+    struct sockaddr_in backup_addr;
+    memset(&backup_addr, 0, sizeof(backup_addr));
+    backup_addr.sin_family = AF_INET;
+    backup_addr.sin_port = htons(port);
+    inet_pton(AF_INET, ip, &backup_addr.sin_addr);
+
+    if (connect(sockfd, (struct sockaddr *)&backup_addr, sizeof(backup_addr)) < 0) {
+        perror("Failed to connect to backup server");
+        close(sockfd);
+        free(data);
+        return;
+    }
+
+    // Send BACKUP command to the backup storage server
+    char buffer[BUFFER_SIZE];
+    snprintf(buffer, BUFFER_SIZE, "BACKUP_RECIVEVE %d %ld", ss->id, data_size);
+    if (send(sockfd, buffer, strlen(buffer), 0) < 0) {
+        perror("Failed to send BACKUP command");
+        close(sockfd);
+        free(data);
+        return;
+    }
+
+    // Wait for acknowledgment
+    int bytes_received = recv(sockfd, buffer, BUFFER_SIZE - 1, 0);
+    if (bytes_received <= 0) {
+        perror("Failed to receive acknowledgment from backup server");
+        close(sockfd);
+        free(data);
+        return;
+    }
+    buffer[bytes_received] = '\0';
+
+    if (strcmp(buffer, "ACK_BACKUP") != 0) {
+        fprintf(stderr, "Unexpected response from backup server: %s\n", buffer);
+        close(sockfd);
+        free(data);
+        return;
+    }
+
+    // Send backup data
+    long total_sent = 0;
+    while (total_sent < data_size) {
+        int bytes = send(sockfd, data + total_sent, data_size - total_sent, 0);
+        if (bytes <= 0) {
+            perror("Failed to send backup data");
+            close(sockfd);
+            free(data);
+            return;
+        }
+        total_sent += bytes;
+    }
+
+    // Receive final acknowledgment
+    bytes_received = recv(sockfd, buffer, BUFFER_SIZE - 1, 0);
+    if (bytes_received <= 0) {
+        perror("Failed to receive final acknowledgment from backup server");
+        close(sockfd);
+        free(data);
+        return;
+    }
+    buffer[bytes_received] = '\0';
+
+    if (strcmp(buffer, "BACKUP_SUCCESS") == 0) {
+        printf("Backup sent to server %s:%d successfully.\n", ip, port);
+    } else {
+        fprintf(stderr, "Backup failed on server %s:%d. Response: %s\n", ip, port, buffer);
+    }
+
+    close(sockfd);
+    free(data);
+
+    // Remove temporary tar file
+    remove(tar_file);
+}
+
+void store_backup_data(int source_id, const char *data, long data_size) {
+    // Create backup directory if it doesn't exist
+    char backup_dir[BUFFER_SIZE];
+    snprintf(backup_dir, BUFFER_SIZE, "./backup_%d", source_id);
+
+    struct stat st = {0};
+    if (stat(backup_dir, &st) == -1) {
+        mkdir(backup_dir, 0700);
+    }
+
+    // Save the data as a tar.gz file
+    char backup_file[BUFFER_SIZE];
+    snprintf(backup_file, BUFFER_SIZE, "%s/backup.tar.gz", backup_dir);
+
+    FILE *file = fopen(backup_file, "wb");
+    if (!file) {
+        perror("Failed to open backup file for writing");
+        return;
+    }
+    fwrite(data, 1, data_size, file);
+    fclose(file);
+
+    // Extract the tar.gz file to restore the directory structure
+    char command[BUFFER_SIZE];
+    snprintf(command, BUFFER_SIZE, "tar -xzf %s -C %s", backup_file, backup_dir);
+    system(command);
+
+    printf("Backup data stored in %s\n", backup_dir);
+}
 // Function to copy files
 int copy_file(const char *source, const char *destination) {
     FILE *src_file = fopen(source, "rb");
@@ -261,8 +404,59 @@ void handle_client_request(StorageServer *ss, int client_sockfd)
     sscanf(buffer, "%s", command);
 
     pthread_mutex_lock(&file_mutex);
+    if (strcmp(command, "BACKUP_START") == 0)
+    {
+        char dest_ip[INET_ADDRSTRLEN];
+        int dest_port;
+        sscanf(buffer, "%*s %s %d", dest_ip, &dest_port);
 
-    if (strcmp(command, "READ") == 0)
+        // Handle the backup start request
+        handle_backup_start(ss, dest_ip, dest_port);
+
+        // Optionally, send acknowledgment back to the sender
+        snprintf(buffer, BUFFER_SIZE, "BACKUP_STARTED");
+        send(client_sockfd, buffer, strlen(buffer), 0);
+
+    }
+    else if (strcmp(command, "BACKUP_RECIVEVE") == 0) {
+        int source_id;
+        long data_size;
+        sscanf(buffer, "%*s %d %ld", &source_id, &data_size);
+
+        // Send acknowledgment
+        snprintf(buffer, BUFFER_SIZE, "ACK_BACKUP");
+        send(client_sockfd, buffer, strlen(buffer), 0);
+
+        // Receive backup data
+        char *data = malloc(data_size);
+        if (!data) {
+            perror("Failed to allocate memory for backup data");
+            close(client_sockfd);
+            return;
+        }
+
+        long total_received = 0;
+        while (total_received < data_size) {
+            int bytes = recv(client_sockfd, data + total_received, data_size - total_received, 0);
+            if (bytes <= 0) {
+                perror("Failed to receive backup data");
+                free(data);
+                close(client_sockfd);
+                return;
+            }
+            total_received += bytes;
+        }
+
+        // Store backup data
+        store_backup_data(source_id, data, data_size);
+
+        free(data);
+
+        // Send final acknowledgment
+        snprintf(buffer, BUFFER_SIZE, "BACKUP_SUCCESS");
+        send(client_sockfd, buffer, strlen(buffer), 0);
+    }
+    else if (strcmp(command, "READ") == 0)
     {
         char path[BUFFER_SIZE];
         sscanf(buffer, "%*s %s", path); // Extract path
@@ -615,7 +809,7 @@ void handle_client_request(StorageServer *ss, int client_sockfd)
         } else {
             char info_buffer[BUFFER_SIZE];
             snprintf(info_buffer, BUFFER_SIZE,
-                    "Path: %s\nSize: %ld bytes\nPermissions: %o\nLast Modified: %s",
+                    "Path: %s\nSize: %lld bytes\nPermissions: %o\nLast Modified: %s",
                     path,
                     file_stat.st_size,
                     file_stat.st_mode & 0777,

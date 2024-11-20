@@ -338,6 +338,40 @@ void destroy_naming_server(NamingServer *ns)
     free(ns);
 }
 
+char *find_common_prefix(char **strings, int num_strings) {
+    if (num_strings == 0) {
+        return "";
+    }
+
+    // Start with the first string as the initial prefix
+    char *prefix = strdup(strings[0]);
+    if (!prefix) {
+        perror("Failed to allocate memory for prefix");
+        return NULL;
+    }
+
+    for (int i = 1; i < num_strings; i++) {
+        char *current_string = strings[i];
+        int j = 0;
+
+        // Compare the prefix with the current string character by character
+        while (prefix[j] && current_string[j] && prefix[j] == current_string[j]) {
+            j++;
+        }
+
+        // Truncate the prefix at the point of mismatch
+        prefix[j] = '\0';
+
+        // If the prefix becomes empty, there is no common prefix
+        if (j == 0) {
+            free(prefix);
+            return "";
+        }
+    }
+
+    return prefix;
+}
+
 int register_storage_server(NamingServer *ns, const char *ip, int nm_port, int client_port, const char *accessible_paths, int id)
 {
     pthread_mutex_lock(&ns->lock);
@@ -398,6 +432,8 @@ int register_storage_server(NamingServer *ns, const char *ip, int nm_port, int c
     }
     free(paths_copy);
 
+    ssi->root = strdup(find_common_prefix(ssi->accessible_paths, ssi->accessible_paths_count));
+    
     ssi->is_active = 1;
     ssi->last_heartbeat = time(NULL);
 
@@ -486,8 +522,9 @@ void handle_client_request(NamingServer *ns, int client_sockfd)
         char accessible_paths[BUFFER_SIZE];
         sscanf(buffer, "%s %s %d %d %d %s", command, ip, &nm_port, &client_port, &id, accessible_paths); // change to add id
         if (register_storage_server(ns, ip, nm_port, client_port, accessible_paths, id))
-        {
-            snprintf(buffer, BUFFER_SIZE, "%s", REGISTER_SUCCESS);
+        {   
+            
+            snprintf(buffer, BUFFER_SIZE, "%s %s", REGISTER_SUCCESS, ns->storage_servers[id].root);
             send(client_sockfd, buffer, strlen(buffer), 0);
             printf("Sent REGISTER_SUCCESS to Storage Server.\n");
         }
@@ -983,6 +1020,107 @@ void start_naming_server(NamingServer *ns)
     }
 }
 
+void backup(StorageServerInfo* source, StorageServerInfo* destination){
+    // Connect to the Storage Server and send BACKUP command
+    int ss_sockfd = socket(AF_INET, SOCK_STREAM, 0);
+    if (ss_sockfd < 0) {
+        perror("Failed to create socket to Storage Server");
+        return;
+    }
+
+    struct sockaddr_in ss_addr;
+    memset(&ss_addr, 0, sizeof(ss_addr));
+    ss_addr.sin_family = AF_INET;
+    ss_addr.sin_port = htons(source->client_port);
+    inet_pton(AF_INET, source->ip, &ss_addr.sin_addr);
+
+    if (connect(ss_sockfd, (struct sockaddr *)&ss_addr, sizeof(ss_addr)) < 0) {
+        perror("Failed to connect to Storage Server");
+        close(ss_sockfd);
+        return;
+    }
+
+    char buffer[BUFFER_SIZE];
+    snprintf(buffer, BUFFER_SIZE, "BACKUP_START %s %d", destination->ip ,destination->client_port);
+    send(ss_sockfd, buffer, strlen(buffer), 0);
+
+    // Receive acknowledgment from Storage Server
+    int bytes_received = recv(ss_sockfd, buffer, BUFFER_SIZE - 1, 0);
+    if (bytes_received < 0) {
+        perror("Failed to receive acknowledgment from Storage Server");
+        close(ss_sockfd);
+        return;
+    }
+    buffer[bytes_received] = '\0';
+
+    close(ss_sockfd);
+
+    if (strcmp(buffer, "BACKUP_SUCCESS") == 0) {
+        // Update the backup field of the source
+        // source->backup = destination;
+        printf("BACKUP successful: '%s' to '%s' on SS: %s:%d\n", source->accessible_paths[0], destination->accessible_paths[0], destination->ip, destination->client_port);
+    } else {
+        printf("BACKUP failed on Storage Server: %s\n", buffer);
+    }
+}
+
+void *periodic_backup(void *arg) {
+    NamingServer *ns = (NamingServer *)arg;
+
+    while (1) {
+        sleep(30); // Sleep for 5 minutes (adjust the interval as needed)
+
+        pthread_mutex_lock(&ns->lock);
+        printf("backup\n");
+
+        // Iterate over all active storage servers
+        for (int i = 0; i < MAX_STORAGE_SERVERS; i++) {
+            if (ns->storage_servers[i].id != -1 && ns->storage_servers[i].is_active) {
+                StorageServerInfo *source_ssi = &ns->storage_servers[i];
+
+                // Find the next two active storage servers
+                StorageServerInfo *backup1 = NULL;
+                StorageServerInfo *backup2 = NULL;
+
+                int found = 0;
+                for (int j = (i + 1) % MAX_STORAGE_SERVERS; found < 2 && j != i; j = (j + 1) % MAX_STORAGE_SERVERS) {
+                    if (ns->storage_servers[j].id != -1 && ns->storage_servers[j].is_active) {
+                        if (ns->storage_servers[j].id != source_ssi->id) {
+                            if (backup1 == NULL) {
+                                backup1 = &ns->storage_servers[j];
+                                found++;
+                            } else if (backup2 == NULL && backup1->id != ns->storage_servers[j].id) {
+                                backup2 = &ns->storage_servers[j];
+                                found++;
+                            }
+                        }
+                    }
+
+                    // Break if we've looped back to the starting point
+                    if (j == MAX_STORAGE_SERVERS - 1) {
+                        j = -1; // Will become 0 on next iteration
+                    }
+                    if (j == i) {
+                        break;
+                    }
+                }
+
+                // Send backup instructions to the source storage server
+                if (backup1 != NULL) {
+                    backup(source_ssi, backup1);
+                }
+                if (backup2 != NULL) {
+                    backup(source_ssi, backup2);
+                }
+            }
+        }
+
+        pthread_mutex_unlock(&ns->lock);
+    }
+
+    return NULL;
+}
+
 int main(int argc, char *argv[])
 {
     if (argc != 2)
@@ -1007,6 +1145,13 @@ int main(int argc, char *argv[])
     }
     pthread_detach(failure_detector_thread);
 
+    pthread_t backup_thread;
+    if (pthread_create(&backup_thread, NULL, periodic_backup, (void *)ns) != 0) {
+        perror("Failed to create periodic backup thread");
+        return 1;
+    }
+    pthread_detach(backup_thread);
+    
     start_naming_server(ns);
 
     destroy_naming_server(ns);

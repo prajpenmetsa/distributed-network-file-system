@@ -1,0 +1,100 @@
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 10.1.128.137:61638
+Received request: REGISTER 10.1.128.137 8080 2 ./tmp/file2.txt,./tmp/file3.txt,./tmp,./tmp/StarWars3.wav,.
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 10.1.128.137:63836
+Received request: REGISTER 10.1.128.137 8080 2 2 ./tmp/file2.txt,./tmp/file3.txt,./tmp,./tmp/StarWars3.wav,.
+Registered SS: 10.1.128.137:8080, Client Port: 2, Paths: ./tmp/file2.txt,./tmp/file3.txt,./tmp,./tmp/StarWars3.wav,.
+Accepted connection from 10.1.128.137:63840
+Accepted connection from 10.1.128.137:63843
+Received request: REGISTER 10.1.128.137 8080 1 1 ./tmp/file1.txt
+Registered SS: 10.1.128.137:8080, Client Port: 1, Paths: ./tmp/file1.txt
+Accepted connection from 10.1.128.137:63844
+Accepted connection from 10.1.128.137:63847
+Accepted connection from 10.1.128.137:63848
+Accepted connection from 10.1.128.137:63851
+Accepted connection from 10.1.128.137:63852
+Accepted connection from 10.1.128.137:63855
+Accepted connection from 10.1.128.137:63858
+Accepted connection from 10.1.128.137:63861
+Accepted connection from 10.1.128.137:63862
+Accepted connection from 10.1.128.137:63865
+Accepted connection from 10.1.128.137:63866
+Accepted connection from 10.1.128.137:63869
+Accepted connection from 10.1.128.137:63870
+Accepted connection from 10.1.128.137:63873
+Accepted connection from 10.1.128.137:63874
+Accepted connection from 10.1.128.137:63877
+Accepted connection from 10.1.128.137:63878
+Accepted connection from 10.1.128.137:63881
+Accepted connection from 10.1.128.137:63884
+Accepted connection from 10.1.128.137:63887
+Accepted connection from 10.1.128.137:63888
+Accepted connection from 10.1.128.137:63891
+Accepted connection from 10.1.128.137:63892
+Accepted connection from 10.1.128.137:63895
+Accepted connection from 10.1.128.137:63896
+Accepted connection from 10.1.128.137:63899
+Accepted connection from 10.1.128.137:63900
+Accepted connection from 10.1.128.137:63903
+Accepted connection from 10.1.128.137:63904
+Accepted connection from 10.1.128.137:63907
+Accepted connection from 10.1.128.137:63910
+Accepted connection from 10.1.128.137:63913
+Accepted connection from 10.1.128.137:63914
+Accepted connection from 10.1.128.137:63917
+Accepted connection from 10.1.128.137:63918
+Accepted connection from 10.1.128.137:63921
+Accepted connection from 10.1.128.137:63923
+Accepted connection from 10.1.128.137:63928
+Accepted connection from 10.1.128.137:63930
+Accepted connection from 10.1.128.137:63935
+Accepted connection from 10.1.128.137:63936
+Accepted connection from 10.1.128.137:63939
+Accepted connection from 10.1.128.137:63942
+Accepted connection from 10.1.128.137:63947
+Accepted connection from 10.1.128.137:63951
+Accepted connection from 10.1.128.137:63956
+Accepted connection from 10.1.128.137:63957
+Accepted connection from 10.1.128.137:63961
+Accepted connection from 10.1.128.137:63964
+Accepted connection from 10.1.128.137:63968
+Accepted connection from 10.1.128.137:63972
+Accepted connection from 10.1.128.137:63977
+Accepted connection from 10.1.128.137:63978
+Accepted connection from 10.1.128.137:63983
+Accepted connection from 10.1.128.137:63988
+Accepted connection from 10.1.128.137:63991
+Accepted connection from 10.1.128.137:63995
+Accepted connection from 10.1.128.137:64000
+Accepted connection from 10.1.128.137:64002
+Accepted connection from 10.1.128.137:64005
+Accepted connection from 10.1.128.137:64006
+Accepted connection from 10.1.128.137:64011
+Accepted connection from 10.1.128.137:64013
+Accepted connection from 10.1.128.137:64016
+Accepted connection from 10.1.128.137:64017
+Accepted connection from 10.1.128.137:64023
+Accepted connection from 10.1.128.137:64028
+Accepted connection from 10.1.128.137:64031
+Accepted connection from 10.1.128.137:64034
+Accepted connection from 10.1.128.137:64039
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 10.1.128.137:64052
+Received request: REGISTER 10.1.128.137 8080 2 2 ./tmp/file2.txt,./tmp/file3.txt,./tmp,./tmp/StarWars3.wav,.
+Registered SS: 10.1.128.137:8080, Client Port: 2, Paths: ./tmp/file2.txt,./tmp/file3.txt,./tmp,./tmp/StarWars3.wav,.
+Storage Server 2 failed
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 10.1.128.137:64091
+Received request: REGISTER 10.1.128.137 8080 2 2 ./tmp/file2.txt,./tmp/file3.txt,./tmp,./tmp/StarWars3.wav,.
+Registered SS: 10.1.128.137:8080, Client Port: 2, Paths: ./tmp/file2.txt,./tmp/file3.txt,./tmp,./tmp/StarWars3.wav,.
+Storage Server 2 failed
+Naming Server Initialized.
+Naming Server is now accepting connections.
+Accepted connection from 10.1.128.137:64223
+Received request: REGISTER 10.1.128.137 8080 2 2 ./tmp/file2.txt,./tmp/file3.txt,./tmp,./tmp/StarWars3.wav,.
+Registered SS: 10.1.128.137:8080, Client Port: 2, Paths: ./tmp/file2.txt,./tmp/file3.txt,./tmp,./tmp/StarWars3.wav,.

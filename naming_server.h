@@ -7,7 +7,13 @@
 #define LOG_FILE "naming_server.log"
 
 
-typedef struct {
+typedef struct BackupServerInfo {
+    int id;
+    char ip[INET_ADDRSTRLEN];
+    int client_port;
+} BackupServerInfo;
+
+typedef struct StorageServerInfo{
     int id;
     char ip[INET_ADDRSTRLEN];
     int nm_port;
@@ -19,6 +25,10 @@ typedef struct {
     
     int is_active;
     time_t last_heartbeat;
+
+    struct StorageServerInfo *next;
+    char* root;
+    BackupServerInfo backup_servers[2];
 } StorageServerInfo;
 
 // Hash Node for Path Management
@@ -56,6 +66,8 @@ typedef struct {
 
     LRUNode *cache;
     int cache_size;
+
+    StorageServerInfo *storage_server_list_head;
 } NamingServer;
 
 // Client Handler Arguments Structure

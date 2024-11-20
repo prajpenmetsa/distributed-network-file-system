@@ -17,6 +17,7 @@
 #include <time.h>
 #include <dirent.h>
 #include <sys/stat.h>
+#include <stdbool.h>
 
 #define ERR_FILE_NOT_FOUND "ERR_FILE_NOT_FOUND"
 #define ERR_WRITE_FAILED "ERR_WRITE_FAILED"

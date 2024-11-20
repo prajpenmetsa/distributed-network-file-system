@@ -1,0 +1,44 @@
+Connected to Naming Server at 10.1.128.137:8080
+Sent REGISTER to Naming Server: REGISTER 10.1.128.137 8080 2 ./tmp/file2.txt,./tmp/file3.txt,./tmp,./tmp/StarWars3.wav,.
+
+Connected to Naming Server at 10.1.128.137:8080
+Sent REGISTER to Naming Server: REGISTER 10.1.128.137 8080 2 2 ./tmp/file2.txt,./tmp/file3.txt,./tmp,./tmp/StarWars3.wav,.
+REGISTER_SUCCESS 
+Storage Server is listening for clients on port 2
+Connected to Naming Server at 10.1.128.137:8080
+Sent REGISTER to Naming Server: REGISTER 10.1.128.137 8080 1 1 ./tmp/file1.txt
+REGISTER_SUCCESS 
+Storage Server is listening for clients on port 1
+Accepted client connection from 10.1.128.137:63856
+Received request: BACKUP_START 10.1.128.137 2
+Accepted client connection from 10.1.128.137:63857
+Received request: BACKUP_START 10.1.128.137 1
+Accepted client connection from 10.1.128.137:63882
+Received request: BACKUP_START 10.1.128.137 2
+Accepted client connection from 10.1.128.137:63883
+Received request: BACKUP_START 10.1.128.137 1
+Accepted client connection from 10.1.128.137:63908
+Received request: BACKUP_START 10.1.128.137 2
+Accepted client connection from 10.1.128.137:63909
+Received request: BACKUP_START 10.1.128.137 1
+Accepted client connection from 10.1.128.137:63940
+Received request: BACKUP_START 10.1.128.137 2
+Accepted client connection from 10.1.128.137:63941
+Received request: BACKUP_START 10.1.128.137 1
+Accepted client connection from 10.1.128.137:63984
+Received request: BACKUP_START 10.1.128.137 2
+Accepted client connection from 10.1.128.137:63985
+Received request: BACKUP_START 10.1.128.137 1
+Accepted client connection from 10.1.128.137:64024
+Received request: BACKUP_START 10.1.128.137 2
+Accepted client connection from 10.1.128.137:64025
+Received request: BACKUP_START 10.1.128.137 1
+Connected to Naming Server at 10.1.128.137:8080
+Sent REGISTER to Naming Server: REGISTER 10.1.128.137 8080 2 2 ./tmp/file2.txt,./tmp/file3.txt,./tmp,./tmp/StarWars3.wav,.
+REGISTER_SUCCESS .
+Connected to Naming Server at 10.1.128.137:8080
+Sent REGISTER to Naming Server: REGISTER 10.1.128.137 8080 2 2 ./tmp/file2.txt,./tmp/file3.txt,./tmp,./tmp/StarWars3.wav,.
+REGISTER_SUCCESS .
+Connected to Naming Server at 10.1.128.137:8080
+Sent REGISTER to Naming Server: REGISTER 10.1.128.137 8080 2 2 ./tmp/file2.txt,./tmp/file3.txt,./tmp,./tmp/StarWars3.wav,.
+REGISTER_SUCCESS .
