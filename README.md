@@ -2,398 +2,613 @@
 
 ## Introduction
 
-This project is an implementation of a simple network (or distributed) file system from scratch. The major components of the network file system (NFS) are:
+This project implements a simple Network File System (NFS) from scratch, mirroring the architecture and functionality of distributed file systems like the Hadoop Distributed File System (HDFS). The system consists of three main components:
 
-- **Clients**: Systems or users requesting access to files within the network file system. They initiate various file-related operations such as reading, writing, deleting, streaming, and more.
-- **Naming Server (NM)**: A central hub that orchestrates communication between clients and storage servers. It provides clients with information about the specific storage server where a requested file or folder resides.
-- **Storage Servers (SS)**: Servers responsible for the physical storage and retrieval of files and folders. They manage data persistence and distribution across the network.
+- **Clients**: Users or systems that request access to files within the NFS. They initiate various file operations such as reading, writing, deleting, streaming, and more.
+- **Naming Server (NM)**: Acts as the central hub, orchestrating communication between clients and storage servers. It maintains a directory structure and essential information about file locations.
+- **Storage Servers (SS)**: Responsible for the physical storage and retrieval of files and folders. They manage data persistence and distribution across the network.
+
+---
+
+## Table of Contents
+
+- [Setup and Running the Project](#setup-and-running-the-project)
+  - [Prerequisites](#prerequisites)
+  - [Building the Project](#building-the-project)
+  - [Running the Servers and Clients](#running-the-servers-and-clients)
+- [Functionality and Specifications](#functionality-and-specifications)
+  - [1. Naming and Storage Servers](#1-naming-and-storage-servers)
+    - [1.1 Initialization](#11-initialization)
+    - [1.2 Storage Server Functionalities](#12-storage-server-functionalities)
+    - [1.3 Naming Server Functionalities](#13-naming-server-functionalities)
+  - [2. Client Operations](#2-client-operations)
+    - [2.1 Reading, Writing, and Retrieving Information](#21-reading-writing-and-retrieving-information)
+    - [2.2 Creating and Deleting Files and Folders](#22-creating-and-deleting-files-and-folders)
+    - [2.3 Copying Files and Directories](#23-copying-files-and-directories)
+    - [2.4 Listing All Accessible Paths](#24-listing-all-accessible-paths)
+    - [2.5 Streaming Audio Files](#25-streaming-audio-files)
+  - [3. Other Features](#3-other-features)
+    - [3.1 Asynchronous and Synchronous Writing](#31-asynchronous-and-synchronous-writing)
+    - [3.2 Multiple Clients and Concurrency](#32-multiple-clients-and-concurrency)
+    - [3.3 Error Codes and Handling](#33-error-codes-and-handling)
+    - [3.4 Efficient Search and LRU Caching](#34-efficient-search-and-lru-caching)
+    - [3.5 Data Replication and Backup](#35-data-replication-and-backup)
+    - [3.6 Logging and Bookkeeping](#36-logging-and-bookkeeping)
+- [Assumptions](#assumptions)
+- [Testing and Examples](#testing-and-examples)
+- [Threading Overview](#threading-overview)
+- [Acknowledgments](#acknowledgments)
+
+---
 
 ## Setup and Running the Project
 
 ### Prerequisites
 
-- C compiler (e.g., GCC)
-- Make
-- Git
+- **C Compiler**: GCC or Clang
+- **Make**: For building the project
+- **Git**: For version control
+- **Network Access**: Ensure that firewalls or network policies allow communication on the specified ports
+- **Music Player (Optional for Streaming)**: `mpv` or any command-line music player capable of streaming from standard input
 
-### Clone the Repository
+### Building the Project
 
-```sh
-git clone https://github.com/githubnext/workspace-blank.git
-cd workspace-blank
+Clone the repository and navigate to the project directory:
+
+```bash
+git clone <repository_url>
+cd network-file-system-project
 ```
 
-### Build the Project
+Compile the project using `make`:
 
-```sh
-make all
+```bash
+make
 ```
 
-### Run the Naming Server
+This will generate the executables:
 
-```sh
-./naming_server
+- `naming_server`
+- `storage_server`
+- `client`
+
+### Running the Servers and Clients
+
+#### 1. Start the Naming Server
+
+```bash
+./naming_server <NM_PORT>
 ```
 
-### Run a Storage Server
+- `<NM_PORT>`: Port number on which the Naming Server will listen (e.g., `5000`)
 
-```sh
-./storage_server <NM_IP> <NM_PORT> <CLIENT_PORT> <ACCESSIBLE_PATHS>
+Example:
+
+```bash
+./naming_server 5000
 ```
 
-### Run a Client
+#### 2. Start Storage Servers
 
-```sh
+You can start multiple Storage Servers, possibly on different machines.
+
+```bash
+./storage_server <NM_IP> <NM_PORT> <CLIENT_PORT> <ID> <ACCESSIBLE_PATHS>
+```
+
+- `<NM_IP>`: IP address of the Naming Server
+- `<NM_PORT>`: Port number of the Naming Server
+- `<CLIENT_PORT>`: Port number on which this Storage Server will listen for client connections
+- `<ID>`: Unique identifier for the Storage Server
+- `<ACCESSIBLE_PATHS>`: Comma-separated list of accessible file paths (e.g., `"./data,./data/file1.txt"`)
+
+Example:
+
+```bash
+./storage_server 192.168.1.100 5000 6000 1 "./data,./data/file1.txt"
+```
+
+**Note:** Ensure that the accessible paths exist on the Storage Server's machine.
+
+#### 3. Start the Client
+
+```bash
 ./client <NM_IP> <NM_PORT>
 ```
 
-## Usage Examples
+- `<NM_IP>`: IP address of the Naming Server
+- `<NM_PORT>`: Port number of the Naming Server
+
+Example:
+
+```bash
+./client 192.168.1.100 5000
+```
+
+---
+
+## Functionality and Specifications
+
+### 1. Naming and Storage Servers
+
+#### 1.1 Initialization
+
+**Naming Server Initialization:**
+
+- The Naming Server (NM) is the central coordination point in the NFS.
+- It maintains the directory structure and information about file locations.
+- Starts listening on the specified port and accepts connections from Storage Servers and Clients.
+- The NM's IP address and port should be known to all Storage Servers and Clients.
+
+**Storage Server Initialization:**
+
+- Each Storage Server (SS) registers with the NM upon startup.
+- Provides the following information:
+  - IP address
+  - Port for NM Connection
+  - Port for Client Connection
+  - Unique ID
+  - List of Accessible Paths
+- The NM stores this information for handling client requests.
+
+**Dynamic Addition of Storage Servers:**
+
+- New Storage Servers can register with the NM at any time during execution.
+- The NM updates its records to include the new Storage Servers.
+
+#### 1.2 Storage Server Functionalities
+
+**Responsibilities of Storage Servers:**
+
+- **File Operations:**
+  - **Read**: Provide file contents to clients.
+  - **Write**: Accept data from clients and write to files.
+  - **Delete**: Remove files or directories.
+  - **Create**: Create new files or directories.
+  - **Copy**: Copy files or directories locally.
+  - **Get Info**: Provide file metadata (size, permissions, timestamps).
+  - **Streaming**: Stream audio files to clients.
+
+- **Interacting with NM:**
+  - Register with the NM upon startup.
+  - Receive commands from the NM (e.g., create, delete, copy).
+  - Send heartbeats to inform the NM of active status.
+
+**Heartbeat Mechanism:**
+
+- Storage Servers periodically send heartbeat messages to the NM.
+- Helps the NM detect failures or inactive Storage Servers.
+
+#### 1.3 Naming Server Functionalities
+
+**Responsibilities of the Naming Server:**
+
+- **Managing Storage Servers:**
+  - Maintain a mapping (`path_map`) of file paths to Storage Servers.
+  - Update mappings when files are created, deleted, or copied.
+  - Detect Storage Server failures using heartbeat messages.
+
+- **Handling Client Requests:**
+  - Receive requests from clients (e.g., READ, WRITE).
+  - Determine the appropriate Storage Server for the requested operation.
+  - Provide clients with the IP address and port of the Storage Server.
+  - Send initial acknowledgments to clients to confirm receipt of requests.
+
+- **Error Handling:**
+  - Provide meaningful error messages when operations fail (e.g., file not found).
+
+- **Efficient Searching:**
+  - Use hash maps and LRU caching to efficiently locate files.
+
+---
+
+### 2. Client Operations
+
+#### 2.1 Reading, Writing, and Retrieving Information
+
+**Reading a File:**
+
+- Clients can request to read a file by providing the file path.
+- **Process:**
+  1. Client sends `READ <path>` to the NM.
+  2. NM checks the `path_map` for the file.
+  3. NM provides the client with the SS's IP and port.
+  4. Client connects to the SS and requests the file content.
+  5. SS sends the file content to the client.
+
+**Writing to a File:**
+
+- Clients can write data to a file, choosing between synchronous and asynchronous modes.
+- **Process:**
+  1. Client sends `WRITE <path> <data_length> [--SYNC]` to the NM.
+  2. NM provides the client with the SS's IP and port.
+  3. Client connects to the SS and sends the data.
+  4. SS processes the write operation.
+
+**Retrieving File Information:**
+
+- Clients can request metadata about a file.
+- **Process:**
+  1. Client sends `INFO <path>` to the NM.
+  2. NM provides the client with the SS's IP and port.
+  3. Client requests file info from the SS.
+  4. SS sends the metadata to the client.
+
+#### 2.2 Creating and Deleting Files and Folders
+
+**Creating a File or Directory:**
+
+- Clients can create new files or directories.
+- **Process:**
+  1. Client sends `CREATE <path> <name> <is_directory>` to the NM.
+     - `<is_directory>`: `1` for directory, `0` for file.
+  2. NM checks if the full path already exists.
+  3. NM selects an appropriate SS for creation.
+  4. NM sends the `CREATE` command to the SS.
+  5. SS creates the file or directory and sends acknowledgment to the NM.
+  6. NM updates the `path_map` and sends acknowledgment to the client.
+
+**Deleting a File or Directory:**
+
+- Clients can delete existing files or directories.
+- **Process:**
+  1. Client sends `DELETE <path>` to the NM.
+  2. NM checks if the path exists.
+  3. NM provides the client with the SS's IP and port.
+  4. Client sends the `DELETE` request to the SS.
+  5. SS deletes the file or directory and sends acknowledgment to the client.
+  6. NM updates the `path_map` by removing the path and any nested paths.
+
+#### 2.3 Copying Files and Directories
+
+**Copying Within and Between Storage Servers:**
+
+- Clients can copy files or directories to new locations.
+- **Process:**
+  1. Client sends `COPY <source> <destination>` to the NM.
+  2. NM checks if the source exists and destination does not.
+  3. NM determines if the operation is within the same SS or between different SSs.
+  4. NM sends the `COPY` command to the appropriate SS(s).
+     - For same SS: Sends command to that SS.
+     - For different SSs:
+       - Coordinates the transfer between source and destination SSs.
+  5. SS performs the copy operation and sends acknowledgment to the NM.
+  6. NM updates the `path_map` and sends acknowledgment to the client.
+
+#### 2.4 Listing All Accessible Paths
+
+**Getting All Paths:**
+
+- Clients can request a list of all accessible file paths.
+- **Process:**
+  1. Client sends `GET [<root_path>]` to the NM.
+     - `<root_path>`: Optional parameter to specify a root directory.
+  2. NM collects paths from all registered SSs.
+     - Filters paths starting with `<root_path>` if provided.
+  3. NM sends the list of paths to the client.
+
+#### 2.5 Streaming Audio Files
+
+**Streaming Audio Files:**
+
+- Clients can stream audio files directly from the SS.
+- **Process:**
+  1. Client sends `STREAM <path>` to the NM.
+  2. NM provides the client with the SS's IP and port.
+  3. Client connects to the SS and requests streaming.
+  4. SS sends the audio file data in binary format.
+  5. Client feeds the data into a music player (e.g., `mpv`) for playback.
+
+---
+
+### 3. Other Features
+
+#### 3.1 Asynchronous and Synchronous Writing
+
+**Asynchronous Writing:**
+
+- Allows clients to send large amounts of data without waiting for the write operation to complete.
+- SS writes data in the background and sends a `WRITE_PENDING` acknowledgment immediately.
+- Upon completion, SS logs the success; clients can check logs or receive notifications.
+
+**Synchronous Writing:**
+
+- Clients can force a synchronous write using the `--SYNC` flag.
+- SS writes the data immediately and sends a `WRITE_SUCCESS` acknowledgment upon completion.
+
+**Handling Partial Writes:**
+
+- If the SS fails during an asynchronous write, the NM informs the client about the failure upon next interaction.
+
+#### 3.2 Multiple Clients and Concurrency
+
+**Concurrent Client Access:**
+
+- NM supports multiple clients accessing it simultaneously.
+- NM sends an initial `ACK_REQUEST_RECEIVED` acknowledgment to clients upon receiving a request.
+- NM uses multithreading to handle requests without blocking.
+
+**File Access Synchronization:**
+
+- Multiple clients can read the same file simultaneously.
+- Only one client can write to a file at a time.
+- If a file is being written to (synchronously or asynchronously), other clients are blocked from reading or writing until the operation is complete.
+
+**Implementation:**
+
+- SS uses file locking mechanisms (e.g., `fcntl` locks) to enforce exclusive write access.
+
+#### 3.3 Error Codes and Handling
+
+**Error Handling:**
+
+- The system provides descriptive error codes for various failure scenarios.
+
+**Common Error Codes:**
+
+- `ERR_FILE_NOT_FOUND`: The requested file does not exist.
+- `ERR_PATH_ALREADY_EXISTS`: The path already exists (e.g., during creation).
+- `ERR_WRITE_FAILED`: The write operation failed.
+- `ERR_DELETE_FAILED`: The delete operation failed.
+- `ERR_UNKNOWN_COMMAND`: The command is not recognized.
+- `ERR_SOURCE_NOT_FOUND`: The source file for copy does not exist.
+- `ERR_DESTINATION_ALREADY_EXISTS`: The destination path for copy already exists.
+
+**Client Handling:**
+
+- Clients display error messages received from the NM or SS.
+- Clients can handle timeouts if acknowledgments are not received promptly.
+
+#### 3.4 Efficient Search and LRU Caching
+
+**Efficient Search:**
+
+- NM uses a hash map (`path_map`) to store mappings of file paths to SSs.
+- This allows for quick lookup of files without linear searching.
+
+**LRU Caching:**
+
+- NM implements an LRU (Least Recently Used) cache for recent searches.
+- Frequently accessed paths are cached to improve performance.
+
+**Implementation:**
+
+- The cache is updated upon each search.
+- When the cache exceeds its maximum size, the least recently used entries are evicted.
+
+#### 3.5 Data Replication and Backup
+
+**Failure Detection:**
+
+- NM detects SS failures using heartbeat messages.
+- If an SS fails, NM marks it as inactive and stops directing client requests to it.
+
+**Replication Strategy:**
+
+- Data is replicated across multiple SSs for fault tolerance.
+- Every file is stored on at least two SSs (once the number of SSs exceeds two).
+- NM updates the `path_map` to include backup SSs.
+
+**Asynchronous Duplication:**
+
+- Write operations are asynchronously duplicated across replicated SSs.
+- NM does not wait for acknowledgments from backup SSs during writes.
+
+**Read Operations During Failures:**
+
+- If an SS fails, NM directs read requests to the backup SS.
+
+**Note:** Full implementation of data replication and backup is a complex feature and may require additional coordination between NM and SSs.
+
+#### 3.6 Logging and Bookkeeping
+
+**Logging:**
+
+- NM logs every request and acknowledgment from clients and SSs.
+- Logs include timestamps, IP addresses, ports, and operation details.
+
+**Display Messages:**
+
+- NM and SSs display relevant messages indicating the status and outcome of operations.
+- Helps in monitoring and debugging the system.
+
+**Example Log Entry:**
+
+```
+[2023-11-12 15:30:45] Received READ request for './data/file1.txt' from Client 192.168.1.101:12345
+[2023-11-12 15:30:45] Directed READ request to SS 1 at 192.168.1.102:6000
+```
+
+---
+
+## Assumptions
+
+- **Network Environment:**
+  - All machines (NM, SSs, and Clients) are connected via a network that allows TCP connections on the specified ports.
+  - Firewalls are configured to allow communication between the machines.
+
+- **Backup**
+  - Stores in .
+
+- **Unique Storage Server IDs:**
+  - Each SS has a unique integer ID provided at startup.
+  - IDs are used for identification and heartbeat messages.
+
+- **Accessible Paths:**
+  - The paths provided to the SS at startup are valid directories or files on the SS's machine.
+  - Clients are only allowed to access these paths.
+
+- **Client-Server Timeouts:**
+  - Clients may implement timeouts if acknowledgments are not received within a reasonable timeframe.
+
+- **Consistency During Writes:**
+  - When a file is being written to, it is locked to prevent other clients from reading or writing.
+  - After the write operation completes, the file is unlocked.
+
+- **File Write Operations:**
+  - The `WRITE` function overwrites the existing content of the file.
+  - Asynchronous writes may not notify the client upon completion unless explicitly requested.
+
+- **Copy Operation:**
+  - When copying, the source file or directory cannot be copied into an existing file or directory.
+  - The destination path must not already exist; it must be a non-existent file or directory.
+
+- **Asynchronous Write Completion:**
+  - Clients are not notified upon completion of asynchronous writes unless they check the status explicitly.
+
+- **Cross-Platform Compatibility:**
+  - The system is designed to work across different operating systems (e.g., Linux and macOS).
+  - Line endings and file system differences are handled appropriately.
+
+- **Replication Limitations:**
+  - Full data replication and backup mechanisms may not handle all edge cases.
+  - The initial focus is on basic replication for fault tolerance.
+
+- **Security Considerations:**
+  - Authentication and encryption are not implemented.
+  - The system assumes a trusted network environment.
+
+---
+
+## Testing and Examples
 
 ### Example 1: Reading a File
 
-Client:
+**Client Operation:**
 
-```sh
-READ /path/to/file.txt
+```bash
+Enter your choice (1-9): 1
+Enter file path to read: ./data/file1.txt
 ```
 
-Naming Server:
+**Expected Output:**
 
-```sh
-IP: 10.2.141.242 Port: 5050
+```
+Received file content:
+
+Hello, this is a sample file.
 ```
 
-Client sends request to Storage Server:
+**Server Logs:**
 
-```sh
-OSN TA's are the best especially _________
+- NM logs the `READ` request and directs it to the appropriate SS.
+- SS logs the successful read operation.
+
+### Example 2: Writing to a File (Synchronous)
+
+**Client Operation:**
+
+```bash
+Enter your choice (1-9): 2
+Enter file path to write: ./data/file2.txt
+Enter data to write: This is a synchronous write test.
+Do you want synchronous write? (y/n): y
 ```
 
-### Example 2: Streaming an Audio File
+**Expected Output:**
 
-Client:
-
-```sh
-STREAM /path/to/audio.mp3
+```
+Synchronous write completed successfully.
 ```
 
-Naming Server:
+**Server Logs:**
 
-```sh
-IP: 10.2.141.242 Port: 5050
+- NM logs the `WRITE` request and directs it to the SS.
+- SS logs the write operation and confirms completion.
+
+### Example 3: Deleting a File
+
+**Client Operation:**
+
+```bash
+Enter your choice (1-9): 3
+Enter file path to delete: ./data/oldfile.txt
 ```
 
-Client sends request to Storage Server. Storage Server sends music packets to client. Client uses a music player to stream audio files from the input packet.
+**Expected Output:**
 
-### Example 3: Creating a File
-
-Client:
-
-```sh
-CREATE /path/to/directory newfile.txt
+```
+File/Directory deleted successfully.
 ```
 
-Naming Server:
+**Server Logs:**
 
-```sh
-Sends the path and name to be created to Storage Server
+- NM logs the `DELETE` request and updates the `path_map`.
+- SS logs the deletion operation.
+
+### Example 4: Creating a Directory
+
+**Client Operation:**
+
+```bash
+Enter your choice (1-9): 6
+Do you want to create a file or a directory? (f/d): d
+Enter path where to create: ./data
+Enter name of file/directory to create: new_folder
 ```
 
-Storage Server sends acknowledgment to Naming Server. Naming Server sends acknowledgment to Client.
+**Expected Output:**
 
-### Example 4: Copying a File
-
-Client:
-
-```sh
-COPY /source/path /destination/path
+```
+File/Directory created successfully.
 ```
 
-Naming Server:
+**Server Logs:**
 
-```sh
-Looks whether the given source and destination paths are available. Handles the copy operation between different Storage Servers or among the same Storage Server.
+- NM logs the `CREATE` request and updates the `path_map`.
+- SS creates the directory and sends acknowledgment.
+
+### Example 5: Copying a File
+
+**Client Operation:**
+
+```bash
+Enter your choice (1-9): 7
+Enter source path to copy from: ./data/file1.txt
+Enter destination path to copy to: ./data/copy_of_file1.txt
 ```
 
-Destination Storage Server sends acknowledgment to Naming Server. Naming Server sends acknowledgment to Client.
+**Expected Output:**
 
+```
+File/Directory copied successfully.
+```
+
+**Server Logs:**
+
+- NM logs the `COPY` request and coordinates the operation.
+- SS performs the copy operation.
+
+### Example 6: Listing All Accessible Paths
+
+**Client Operation:**
+
+```bash
+Enter your choice (1-9): 5
+Enter file tree root to send (Enter if done):
+```
+
+**Expected Output:**
+
+```
+Available Paths:
+./data
+./data/file1.txt
+./data/file2.txt
+Done
+```
 
 ---
 
-#### **1. Read File**
+## Threading Overview
 
-**Description:**
-The **Read File** functionality allows clients to retrieve the contents of a specified file from the storage server through the naming server.
+- **Naming Server:**
+  - Uses multithreading to handle multiple client and SS connections simultaneously.
+  - Each client or SS connection is handled in a separate thread.
 
-**How It Works:**
-1. The client sends a `READ` request with the file path to the naming server.
-2. The naming server directs the request to the appropriate storage server.
-3. The storage server reads the file content and sends it back to the client.
-4. The client displays the file content to the user.
+- **Storage Server:**
+  - Uses threads to handle client connections.
+  - For asynchronous writes, uses separate threads to process write operations in the background.
 
-**How to Run:**
-1. **Start the Naming Server:**
-   ```bash
-   ./naming_server 5000
-   ```
-2. **Start the Storage Server:**
-   ```bash
-   ./storage_server <NM_IP> 5000 6000 "./tmp/file1.txt,./tmp/file2.txt"
-   ```
-   - Replace `<NM_IP>` with the IP address of the naming server.
-3. **Start the Client:**
-   ```bash
-   ./client <NM_IP> 5000
-   ```
-   - Replace `<NM_IP>` with the IP address of the naming server.
-4. **Execute Read Operation:**
-   - In the client menu, select option `1` for **Read File**.
-   - Enter the file path (e.g., `./tmp/file1.txt`).
-   - The client will display the file content.
-
-**How to Test:**
-- **Successful Read:**
-  - Ensure that the specified file exists in the storage server's accessible paths.
-  - Verify that the client correctly displays the file content.
-  
-- **File Not Found:**
-  - Attempt to read a non-existent file.
-  - Verify that the client receives and displays the `ERR_FILE_NOT_FOUND` error.
-
----
-
-#### **2. Write File (Synchronous & Asynchronous)**
-
-**Description:**
-The **Write File** functionality enables clients to write data to a specified file on the storage server. Clients can choose between synchronous and asynchronous write modes.
-
-**How It Works:**
-1. **Synchronous Write:**
-   - The client sends a `WRITE` request with the file path and data length, specifying `--SYNC`.
-   - The storage server processes the write operation immediately and sends a `WRITE_SUCCESS` acknowledgment upon completion.
-   
-2. **Asynchronous Write:**
-   - The client sends a `WRITE` request with the file path and data length without the `--SYNC` flag.
-   - The storage server acknowledges the request with `WRITE_PENDING` and processes the write operation in the background.
-   - The client is notified upon completion of the write operation.
-
-**How to Run:**
-1. **Start the Naming Server and Storage Server** as described in the **Read File** section.
-2. **Start the Client:**
-   ```bash
-   ./client <NM_IP> 5000
-   ```
-3. **Execute Write Operation:**
-   - In the client menu, select option `2` for **Write File**.
-   - Enter the file path (e.g., `./tmp/file2.txt`).
-   - Enter the data to write (e.g., `hello world`).
-   - Choose write mode:
-     - Enter `y` for **Synchronous Write**.
-     - Enter `n` for **Asynchronous Write**.
-
-**How to Test:**
-- **Synchronous Write:**
-  - Choose synchronous mode.
-  - Verify that the data is immediately appended to the specified file.
-  - Check the storage server logs for confirmation.
-  
-- **Asynchronous Write:**
-  - Choose asynchronous mode.
-  - Verify that the client receives a `WRITE_PENDING` acknowledgment.
-  - Confirm that the data is eventually appended to the specified file after a short delay.
-  - Check the storage server logs for asynchronous write confirmation.
-
-- **Error Handling:**
-  - Attempt to write to a read-only file or a non-existent path.
-  - Verify that appropriate error messages (`ERR_WRITE_FAILED` or `ERR_MEMORY_ALLOCATION`) are received by the client.
-
----
-
-#### **3. Get All Paths**
-
-**Description:**
-The **Get All Paths** functionality allows clients to retrieve a list of all accessible file paths from the storage server via the naming server.
-
-**How It Works:**
-1. The client sends a `GET` request to the naming server.
-2. The naming server directs the request to the appropriate storage server.
-3. The storage server processes the `GET` request by formatting the accessible paths (replacing commas with newlines) and sends the list back to the client.
-4. The client displays the list of accessible paths to the user.
-
-**How to Run:**
-1. **Start the Naming Server and Storage Server** as described in the **Read File** section.
-2. **Start the Client:**
-   ```bash
-   ./client <NM_IP> 5000
-   ```
-3. **Execute Get All Paths Operation:**
-   - In the client menu, select option `5` for **Get All Paths**.
-   - The client will display the list of accessible paths.
-
-
-# Create
-
-Client Request Handling:
-The client sends a CREATE command with the specified path and name.
-Naming Server Actions:
-Checks if the full path already exists in the path_map.
-Selects an appropriate storage server to handle the creation.
-Sends the CREATE command to the storage server.
-Updates the path_map and accessible paths upon successful creation.
-Storage Server Actions:
-Creates the empty file at the specified location.
-Sends an acknowledgment back to the naming server.
-Acknowledgments:
-The naming server sends an acknowledgment back to the client upon successful creation.
-Dynamic Updates:
-The naming server dynamically adds the new path to the path_map and the storage server's accessible paths.
-Error Handling:
-Appropriate error messages are sent if the path already exists or creation fails.
-
-
-# COPY
-Client Request Handling:
-The client sends a COPY command with the source and destination paths.
-Naming Server Actions:
-Checks if the source exists and the destination is valid.
-Decides where to perform the copy operation.
-Sends the COPY command to the appropriate storage server.
-Updates the path_map and accessible paths upon successful copying.
-Storage Server Actions:
-Performs the file copy operation locally.
-Sends an acknowledgment back to the naming server.
-Acknowledgments:
-The naming server sends an acknowledgment back to the client upon successful copying.
-Dynamic Updates:
-The naming server dynamically adds the new destination path to the path_map and the storage server's accessible paths.
-Error Handling:
-Appropriate error messages are sent if the source is not found or the destination already exists.
-
-B. Naming Server Handles Copying Between Different Storage Servers
-To handle copying between different SSs, the naming_server.c needs to be updated to:
-
-Determine if the Source and Destination Are on Different SSs:
-Use the path_map to find the StorageServerInfo for both source and destination paths.
-Coordinate the Copy Operation Between SSs:
-If the source and destination are on different SSs:
-Send a COPY_FROM command to the source SS to send the file/directory to the destination SS.
-Send a COPY_TO command to the destination SS to receive the file/directory from the source SS.
-Update the path_map and Accessible Paths:
-Add the destination path to the path_map and update the accessible paths of the destination SS.
-
-
-# delete
-Removing Nested Paths:
-
-After successfully deleting the specified path, the code iterates over all buckets in the path_map to find and remove any keys that start with the deleted path. This ensures that all nested files and directories are also removed from the path_map.
-The starts_with function is used to check if a key starts with the given path.
-Thread Safety:
-
-Locks each bucket's mutex before traversing and modifying it to ensure thread-safe operations.
-Memory Management:
-
-Frees the memory allocated for the keys.
-Important: Similar to hashmap_remove, ensure that if value and backup pointers need to be freed, do so appropriately to avoid memory leaks.
-Updating Accessible Paths:
-
-Removes the deleted path from the accessible_paths of the respective Storage Server.
-
-
-# Add Order of Requests: Flow of Operations for each specification
-
-
-# Broad Overview of Threading in Each Component
-
-
-
-
-
-# TERMINAL COMMANDS:
-
-Terminal 1: ./naming_server 5000
-
-Terminal 2: ./storage_server 172.20.10.3 5000 6000 "./tmp/file1.txt,./tmp/file2.txt"
-
-Terminal 3: ./client 172.20.10.3 5000
-
-Enter your choice (1-6): 1
-Enter file path to read: ./tmp/file1.txt
-Sent request: READ ./tmp/file1.txt
-Sent request: READ ./tmp/file1.txt
------ File Contents -----
-helloREAD_SUCCESS
------ End of File -----
-
-
-
-# UNIMPLEMENTED STUFF:
-
-- when sending data from SS while registering, you need to send the ss ip, for some reason the nm’s ip is coming
-
-# INITIALIZATION
-
-- Partially Implemented:
-Dynamic IP Handling: The SS uses its own IP to register, but dynamic updates post-initialization are not yet handled.
-
-- Unimplemented:
-Dynamic Addition of Storage Servers Post-Initialization: Currently, new SS instances can register, but ensuring NM can handle dynamic additions seamlessly needs verification.
-
-# Storage server
-
-- Unimplemented:
-Adding New Storage Servers Dynamically During Execution: While initial registrations work, ensuring seamless dynamic additions without restarting NM is pending.
-Replication and Backup Mechanisms: Data replication across multiple SS instances for fault tolerance is not implemented.
-Handling NM Commands (Create, Copy): Commands like creating empty files/directories, copying files/directories between SS instances are placeholders and not yet functional.
-
-# NAMING SERVER
-
-- partially Implemented:
-Client Task Feedback: Currently, NM provides immediate feedback by directing clients to SS but does not handle post-operation acknowledgments from SS to relay to clients.
-
-- Unimplemented:
-Commands for Creating and Copying Files/Directories: CREATE and COPY commands are present as placeholders but lack functional implementations.
-Replication and Backup Feedback: NM does not yet handle replication status or failure detections.
-
-
-# CLIENT
-
-- how to test streaming
-
-- Unimplemented:
-Copying Files/Directories Between SS: No client-side implementation for COPY requests.
-Creating Files/Folders: No client-side implementation for CREATE requests.
-
-
-# 3.2 Multiple Clients
-
-- Test: Concurrent Client Access: Both NM and SS utilize multi-threading to handle multiple client connections simultaneously. AND Thread Safety: Mutexes are used in NM's hash map and storage server's file operations to prevent race conditions.
-
-- Partially Implemented: Exclusive Write Access: The current implementation locks file operations but needs verification to ensure only one write occurs at a time.
-
-
-# 3.4 Search in Naming Servers
-
-- Test: Efficient Search: Utilizes a hash map to map file paths to their respective SS, enhancing search efficiency. AND Logging: Logs all search operations and their outcomes.
-
-- UnImplemented: LRU Caching: LRU caching for recent searches is not yet implemented.
-
-
-# 3.5 Backing Up Data
-Unimplemented:
-Failure Detection: NM does not currently detect SS failures.
-Replication Strategy: Data replication across multiple SS instances is not implemented.
-Asynchronous Duplication: Duplication of write commands across replicas is not implemented.
-
-
-# 3.6 Redundancy [BONUS]
-Unimplemented: SS Recovery: No mechanisms for SS recovery and synchronization of duplicated data upon reconnection.
-
-
-
-
-
-
-
-
-1) Determine if the source and destination paths are on different SSs.
-2) Coordinate between the SSs to transfer the file or directory from the source SS to the destination SS.
+- **Client:**
+  - Typically single-threaded, but can be extended to handle asynchronous notifications.
